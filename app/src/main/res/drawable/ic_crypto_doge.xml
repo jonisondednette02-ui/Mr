@@ -1,0 +1,13 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+  <path
+      android:pathData="M24,24m-24,0a24,24 0,1 1,48 0a24,24 0,1 1,-48 0"
+      android:fillColor="#BA9F33"/>
+  <!-- D with crossbar -->
+  <path
+      android:pathData="M17,13 L26,13 C31.5,13 35.5,17.2 35.5,24 C35.5,30.8 31.5,35 26,35 L17,35 Z M22,17.5 L22,22 L27.5,22 L27.5,26 L22,26 L22,30.5 L25.5,30.5 C28.5,30.5 30.8,28 30.8,24 C30.8,20 28.5,17.5 25.5,17.5 Z M14,22 L22,22 L22,26 L14,26 Z"
+      android:fillColor="#FFFFFF"/>
+</vector>

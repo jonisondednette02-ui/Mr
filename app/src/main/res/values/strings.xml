@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">ONE Wallet</string>
+    <string name="promo_close_cd">Fermer la publicité</string>
+    <string name="promo_continue_cta">Continuer vers ONE WALLET</string>
+    <string name="promo_flyer_cd">Flyer promotionnel Parrainez pour gagner des points ONE WALLET</string>
+    <string name="promo_fallback_badge">OFFRE SPÉCIALE ONE WALLET</string>
+    <string name="promo_fallback_title">Parrainez pour gagner des points !</string>
+    <string name="promo_fallback_body">Partagez votre lien de parrainage dans votre Profil, invitez vos amis et recevez des points convertibles en cashback USD.</string>
+</resources>

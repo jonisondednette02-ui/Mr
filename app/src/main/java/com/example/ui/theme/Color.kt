@@ -1,0 +1,78 @@
+package com.example.ui.theme
+
+import androidx.compose.ui.graphics.Color
+
+// Obsidian & Neon Dark Palette inspired by Binance & futuristic crypto wallet
+val BackgroundDark = Color(0xFF080A11)
+val SurfaceDark = Color(0xFF111625)
+val SurfaceCard = Color(0xFF161D2F)
+val SurfaceElevated = Color(0xFF1F2942)
+val BorderDark = Color(0xFF283454)
+val BorderGlow = Color(0xFF384770)
+
+// Vibrant Accents & Electric Gradients
+val NeonCyan = Color(0xFF00F0FF)
+val NeonCyanLight = Color(0xFF70F7FF)
+val NeonCyanDark = Color(0xFF009EB0)
+val ElectricBlue = Color(0xFF00E5FF)
+val ElectricCyan = Color(0xFF00F2FE)
+val ElectricViolet = Color(0xFF7F00FF)
+val ElectricPurple = Color(0xFFE100FF)
+val NeonIndigo = Color(0xFF6366F1)
+val NeonPurple = Color(0xFF8B5CF6)
+val GradientPurpleStart = Color(0xFF6366F1)
+val GradientPurpleEnd = Color(0xFF8B5CF6)
+val GradientElectricStart = Color(0xFF00F2FE)
+val GradientElectricEnd = Color(0xFF4FACFE)
+val GradientVioletStart = Color(0xFF7F00FF)
+val GradientVioletEnd = Color(0xFFE100FF)
+val GlassSurface = Color(0x1F162238)
+val GlassBorderCyan = Color(0x4D00F0FF)
+val GlassBorderViolet = Color(0x4D8B5CF6)
+
+// ONE WALLET Premium 3D Fintech Blue Palette
+val DeepBlueFoundation = Color(0xFF060E1F)
+val DeepBlueSurface = Color(0xFF0A1730)
+val DeepBlueCard = Color(0xFF0E2042)
+val DeepBlueElevated = Color(0xFF132A54)
+val ElectricBlueCore = Color(0xFF165DFF)
+val ElectricBlueBright = Color(0xFF2E8BFF)
+val ElectricBlueHighlight = Color(0xFF38BDF8)
+val ElectricBlueLip = Color(0xFF0B379E)
+val DeepBlueLip = Color(0xFF061128)
+val GlassBlueBorder = Color(0x595FA8FF)
+val GlassWhiteHighlight = Color(0x3DFFFFFF)
+val ShadowBlueGlow = Color(0x661D6BFF)
+
+// Dark Premium Home Palette (Obsidian & Violet-Navy-Electric Blue)
+val ObsidianBlack = Color(0xFF06070B)
+val ObsidianSurface = Color(0xFF0D0F17)
+val ObsidianCard = Color(0xFF121522)
+val ObsidianCardElevated = Color(0xFF181C2D)
+val ObsidianGlassBorder = Color(0x18FFFFFF)
+val HeroVioletTop = Color(0xFF8B3DFF)
+val HeroIndigoMid = Color(0xFF5634EC)
+val HeroElectricBlue = Color(0xFF2563EB)
+val HeroNavyBottom = Color(0xFF13296B)
+
+
+// Market & Action Colors
+val CryptoGreen = Color(0xFF00D287)
+val CryptoGreenLight = Color(0xFF34D399)
+val CryptoRed = Color(0xFFFF4D6A)
+val CryptoRedLight = Color(0xFFF87171)
+
+// Crypto Brand Colors
+val ColorBtc = Color(0xFFF7931A)
+val ColorEth = Color(0xFF627EEA)
+val ColorSol = Color(0xFF14F195)
+val ColorBnb = Color(0xFFF0B90B)
+val ColorUsdt = Color(0xFF26A17B)
+val ColorAda = Color(0xFF0033AD)
+val ColorXrp = Color(0xFF23292F)
+
+// Text Colors
+val TextPrimary = Color(0xFFFFFFFF)
+val TextSecondary = Color(0xFF94A3B8)
+val TextMuted = Color(0xFF64748B)
+val TextDisabled = Color(0xFF475569)

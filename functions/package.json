@@ -1,0 +1,17 @@
+{
+  "name": "one-wallet-firebase-functions",
+  "description": "Firebase Cloud Functions backend for ONE WALLET Tranzak payments",
+  "private": true,
+  "engines": {
+    "node": "22"
+  },
+  "main": "index.js",
+  "scripts": {
+    "test": "node --test tranzak-sandbox.test.js",
+    "sandbox:live": "node run-live-sandbox.js"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.2.0",
+    "firebase-functions": "^6.3.2"
+  }
+}

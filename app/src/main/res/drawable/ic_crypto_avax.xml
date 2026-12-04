@@ -1,0 +1,13 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+  <path
+      android:pathData="M24,24m-24,0a24,24 0,1 1,48 0a24,24 0,1 1,-48 0"
+      android:fillColor="#E84142"/>
+  <!-- Avalanche Mountain / A -->
+  <path
+      android:pathData="M26.8,15.2 C25.6,13.2 22.4,13.2 21.2,15.2 L12.2,30.8 C11,32.8 12.5,35.4 14.9,35.4 L19.4,35.4 L24,27.5 L28.6,35.4 L33.1,35.4 C35.5,35.4 37,32.8 35.8,30.8 Z M24,21 L28.2,28.2 L19.8,28.2 Z"
+      android:fillColor="#FFFFFF"/>
+</vector>

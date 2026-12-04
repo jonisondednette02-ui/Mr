@@ -1,0 +1,6 @@
+{
+  "name": "ONE Wallet",
+  "description": "ONE WALLET — Plateforme FinTech développée par JS DEV : dépôts MonCash & NatCash, retraits sécurisés par PIN, transferts USDT instantanés, portefeuille multi-devises & crypto, et carte Visa virtuelle ONE Card (bientôt disponible).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
