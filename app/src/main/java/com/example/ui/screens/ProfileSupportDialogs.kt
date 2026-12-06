@@ -87,8 +87,6 @@ import com.example.ui.theme.SurfaceElevated
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
-import com.google.firebase.Firebase
-import com.google.firebase.auth.auth
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -230,17 +228,10 @@ fun ConnectedDevicesDialog(
     onDismiss: () -> Unit
 ) {
     val sdf = remember { SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.FRANCE) }
-    val currentUser = remember { Firebase.auth.currentUser }
     val deviceModel = remember {
         "${Build.MANUFACTURER.replaceFirstChar { it.uppercase() }} ${Build.MODEL} (Android ${Build.VERSION.RELEASE})"
     }
-    val providers = remember(currentUser) {
-        currentUser?.providerData
-            ?.mapNotNull { it.providerId }
-            ?.filter { it != "firebase" }
-            ?.joinToString(", ")
-            ?.ifBlank { "Firebase Auth" } ?: "Session active"
-    }
+    val providers = remember { "Google via Supabase Auth" }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -663,7 +654,7 @@ fun DeleteAccountDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "Cette action révoque définitivement votre accès ONE WALLET. Vos journaux d'audit financiers restent archivés selon la réglementation.",
+                    text = "Cette action supprimera définitivement votre compte Supabase et son historique ONE WALLET (soldes, transactions, dépôts, retraits, transferts, références KYC et journaux). Les écritures partagées avec d'autres utilisateurs resteront anonymisées.",
                     color = TextSecondary,
                     fontSize = 12.sp,
                     lineHeight = 17.sp
@@ -681,7 +672,7 @@ fun DeleteAccountDialog(
                         ) {
                             Icon(Icons.Default.Warning, contentDescription = null, tint = CryptoRed, modifier = Modifier.size(18.dp))
                             Text(
-                                text = "Attention : vous avez encore un solde actif ou réservé. Retirez ou transférez vos fonds avant de supprimer votre compte.",
+                                text = "Attention : vous avez encore un solde actif ou réservé. La suppression effacera aussi ces fonds; retirez-les ou transférez-les avant de continuer.",
                                 color = CryptoRed,
                                 fontSize = 11.sp,
                                 lineHeight = 15.sp

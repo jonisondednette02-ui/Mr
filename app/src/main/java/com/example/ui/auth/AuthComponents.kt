@@ -82,7 +82,12 @@ import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
 import androidx.credentials.exceptions.NoCredentialException
+import com.example.BuildConfig
 import com.example.R
+import com.example.data.SIGNUP_PENDING_METADATA_KEY
+import com.example.data.SupabaseApiException
+import com.example.data.SupabaseBackend
+import com.example.model.OneCurrency
 import com.example.ui.components.AssetIconBadge
 import com.example.ui.theme.BorderGlow
 import com.example.ui.theme.ElectricCyan
@@ -94,19 +99,12 @@ import com.example.ui.theme.TextSecondary
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
-import com.google.firebase.Firebase
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.FirebaseUser
-import com.google.firebase.auth.GoogleAuthProvider
-import com.google.firebase.auth.auth
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 
 data class OnboardingPromoMessage(
     val title: String,
@@ -136,22 +134,16 @@ val ONBOARDING_PROMO_MESSAGES = listOf(
 
 private const val TAG_AUTH = "Auth"
 
-fun FirebaseAuth.observeAuthState(): Flow<FirebaseUser?> = callbackFlow {
-    val listener = FirebaseAuth.AuthStateListener { firebaseAuth ->
-        trySend(firebaseAuth.currentUser)
-    }
-    addAuthStateListener(listener)
-    trySend(currentUser)
-    awaitClose { removeAuthStateListener(listener) }
-}
-
 /**
  * Silent One-Tap Google auto sign-in attempt using authorized Google accounts.
  */
 suspend fun attemptAutoSignIn(context: Context): Boolean {
+    val serverClientId = BuildConfig.GOOGLE_WEB_CLIENT_ID
+        .takeIf { it.isNotBlank() && !it.startsWith("YOUR_") }
+        ?: return false
     val credentialManager = CredentialManager.create(context)
     val googleIdOption = GetGoogleIdOption.Builder()
-        .setServerClientId(context.getString(R.string.default_web_client_id))
+        .setServerClientId(serverClientId)
         .setFilterByAuthorizedAccounts(true)
         .setAutoSelectEnabled(true)
         .build()
@@ -170,8 +162,7 @@ suspend fun attemptAutoSignIn(context: Context): Boolean {
             credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
         ) {
             val googleIdTokenCredential = GoogleIdTokenCredential.createFrom(credential.data)
-            val firebaseCredential = GoogleAuthProvider.getCredential(googleIdTokenCredential.idToken, null)
-            Firebase.auth.signInWithCredential(firebaseCredential).await()
+            SupabaseBackend.get(context).signInWithGoogleIdToken(googleIdTokenCredential.idToken)
             true
         } else {
             false
@@ -182,6 +173,8 @@ suspend fun attemptAutoSignIn(context: Context): Boolean {
     } catch (e: GetCredentialCancellationException) {
         Log.w(TAG_AUTH, "Auto Google Sign-In cancelled: ${e.message}", e)
         false
+    } catch (e: CancellationException) {
+        throw e
     } catch (e: Exception) {
         Log.w(TAG_AUTH, "Auto Google Sign-In failed: ${e.message}", e)
         false
@@ -189,16 +182,15 @@ suspend fun attemptAutoSignIn(context: Context): Boolean {
 }
 
 /**
- * Explicit interactive Google Sign-In via Credential Manager + Firebase Auth.
+ * Explicit interactive Google Sign-In via Credential Manager + Supabase Auth.
  */
 suspend fun onGoogleSignInClicked(context: Context): Result<Unit> {
     val credentialManager = CredentialManager.create(context)
-    val serverClientId = runCatching { context.getString(R.string.default_web_client_id) }
-        .getOrElse {
-            return Result.failure(
-                IllegalStateException("Configuration Firebase Google Sign-In manquante (default_web_client_id).")
-            )
-        }
+    val serverClientId = BuildConfig.GOOGLE_WEB_CLIENT_ID
+        .takeIf { it.isNotBlank() && !it.startsWith("YOUR_") }
+        ?: return Result.failure(
+            IllegalStateException("Configurez GOOGLE_WEB_CLIENT_ID dans le fichier .env local.")
+        )
 
     suspend fun requestCredential(request: GetCredentialRequest): Result<Unit> {
         val result = credentialManager.getCredential(
@@ -210,8 +202,7 @@ suspend fun onGoogleSignInClicked(context: Context): Result<Unit> {
             credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
         ) {
             val googleIdTokenCredential = GoogleIdTokenCredential.createFrom(credential.data)
-            val firebaseCredential = GoogleAuthProvider.getCredential(googleIdTokenCredential.idToken, null)
-            Firebase.auth.signInWithCredential(firebaseCredential).await()
+            SupabaseBackend.get(context).signInWithGoogleIdToken(googleIdTokenCredential.idToken)
             Result.success(Unit)
         } else {
             Result.failure(IllegalStateException("Type d'identifiant Google inattendu."))
@@ -227,6 +218,8 @@ suspend fun onGoogleSignInClicked(context: Context): Result<Unit> {
 
     return try {
         requestCredential(primaryRequest)
+    } catch (e: CancellationException) {
+        throw e
     } catch (e: GetCredentialCancellationException) {
         Log.w(TAG_AUTH, "Google Sign-In cancelled or rejected by Play Services: ${e.message}", e)
         Result.failure(e)
@@ -250,6 +243,8 @@ suspend fun onGoogleSignInClicked(context: Context): Result<Unit> {
         } catch (fallbackErr: GetCredentialCancellationException) {
             Log.w(TAG_AUTH, "Fallback Google Sign-In cancelled: ${fallbackErr.message}", fallbackErr)
             Result.failure(fallbackErr)
+        } catch (fallbackErr: CancellationException) {
+            throw fallbackErr
         } catch (fallbackErr: Exception) {
             Log.e(TAG_AUTH, "Fallback Google Sign-In error: ${fallbackErr.message}", fallbackErr)
             Result.failure(fallbackErr)
@@ -263,8 +258,92 @@ suspend fun onGoogleSignInClicked(context: Context): Result<Unit> {
     }
 }
 
+/** Result of an e-mail sign-up: either signed in right away or waiting for e-mail confirmation. */
+enum class EmailSignUpOutcome { SIGNED_IN, CONFIRMATION_REQUIRED }
+
 /**
- * Atomic, non-cancellable sign-out clearing Credential Manager state and Firebase Auth session.
+ * Classic e-mail + password sign-up. The form's profile fields travel in
+ * user_metadata so they survive e-mail confirmation (and an app restart) and are
+ * applied once at the first sign-in.
+ */
+suspend fun signUpWithEmailPassword(
+    context: Context,
+    profile: PendingOnboardingProfile,
+    password: String
+): Result<EmailSignUpOutcome> = runCatching {
+    val metadata = JSONObject()
+        .put("full_name", profile.fullName)
+        .put("first_name", profile.firstName)
+        .put("last_name", profile.lastName)
+        .put("phone_number", profile.phoneNumber)
+        .put("referral_code", profile.referralCode)
+        .put("preferred_currency", profile.preferredCurrency.code)
+        .put("accepted_terms_at", System.currentTimeMillis())
+        .put(SIGNUP_PENDING_METADATA_KEY, true)
+    val signedIn = SupabaseBackend.get(context).signUpWithEmail(
+        email = profile.email.trim().lowercase(),
+        password = password,
+        metadata = metadata
+    )
+    if (signedIn) EmailSignUpOutcome.SIGNED_IN else EmailSignUpOutcome.CONFIRMATION_REQUIRED
+}.onFailure { if (it is CancellationException) throw it }
+
+suspend fun signInWithEmailPassword(
+    context: Context,
+    email: String,
+    password: String
+): Result<Unit> = runCatching {
+    SupabaseBackend.get(context).signInWithEmail(email.trim().lowercase(), password)
+    Unit
+}.onFailure { if (it is CancellationException) throw it }
+
+suspend fun resendEmailConfirmation(context: Context, email: String): Result<Unit> = runCatching {
+    SupabaseBackend.get(context).resendSignupConfirmation(email.trim().lowercase())
+}.onFailure { if (it is CancellationException) throw it }
+
+/** Rebuilds the sign-up form profile stored in user_metadata (see [signUpWithEmailPassword]). */
+fun pendingProfileFromSignupMetadata(metadata: Map<String, String>, email: String): PendingOnboardingProfile? {
+    if (metadata.isEmpty()) return null
+    return PendingOnboardingProfile(
+        firstName = metadata["first_name"].orEmpty(),
+        lastName = metadata["last_name"].orEmpty(),
+        fullName = metadata["full_name"].orEmpty(),
+        email = email,
+        phoneNumber = metadata["phone_number"].orEmpty(),
+        preferredCurrency = if (metadata["preferred_currency"] == OneCurrency.USD.code) OneCurrency.USD else OneCurrency.HTG,
+        referralCode = metadata["referral_code"].orEmpty(),
+        acceptedTerms = true
+    )
+}
+
+/** French messages for Supabase Auth e-mail/password errors. */
+fun emailAuthErrorMessage(error: Throwable): String {
+    val api = error as? SupabaseApiException
+    val code = api?.errorCode.orEmpty()
+    val raw = error.localizedMessage.orEmpty()
+    return when {
+        code == "invalid_credentials" || raw.contains("Invalid login credentials", ignoreCase = true) ->
+            "E-mail ou mot de passe incorrect."
+        code == "email_not_confirmed" || raw.contains("Email not confirmed", ignoreCase = true) ->
+            "Confirmez d'abord votre adresse e-mail : cliquez sur le lien reçu par e-mail, puis reconnectez-vous."
+        code == "user_already_exists" || code == "email_exists" || raw.contains("already registered", ignoreCase = true) ->
+            "Un compte existe déjà avec cette adresse e-mail. Connectez-vous à la place."
+        code == "weak_password" ->
+            "Mot de passe trop faible. Choisissez-en un plus long avec lettres et chiffres."
+        code == "over_email_send_rate_limit" || code == "over_request_rate_limit" || api?.statusCode == 429 ->
+            "Trop de tentatives. Patientez quelques minutes avant de réessayer."
+        code == "signup_disabled" || code == "email_provider_disabled" ->
+            "La création de compte par e-mail est désactivée pour le moment."
+        code == "email_address_invalid" ->
+            "Cette adresse e-mail n'est pas acceptée. Utilisez une autre adresse."
+        error is java.io.IOException && api == null ->
+            "Connexion impossible. Vérifiez votre connexion Internet."
+        else -> raw.ifBlank { "Une erreur est survenue. Réessayez." }
+    }
+}
+
+/**
+ * Atomic, non-cancellable sign-out clearing Credential Manager state and Supabase Auth session.
  */
 suspend fun signOutWithGoogle(context: Context) {
     withContext(NonCancellable) {
@@ -273,7 +352,19 @@ suspend fun signOutWithGoogle(context: Context) {
         } catch (e: Exception) {
             Log.w(TAG_AUTH, "Unable to clear credential state: ${e.message}", e)
         } finally {
-            Firebase.auth.signOut()
+            SupabaseBackend.get(context).signOut()
+        }
+    }
+}
+
+suspend fun clearDeletedAccountSession(context: Context) {
+    withContext(NonCancellable) {
+        try {
+            CredentialManager.create(context).clearCredentialState(ClearCredentialStateRequest())
+        } catch (e: Exception) {
+            Log.w(TAG_AUTH, "Unable to clear credential state after account deletion: ${e.message}", e)
+        } finally {
+            SupabaseBackend.get(context).clearLocalSession()
         }
     }
 }
@@ -288,12 +379,88 @@ fun AuthScreen(
     val scope = rememberCoroutineScope()
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var infoMessage by remember { mutableStateOf<String?>(null) }
     var activeModal by remember { mutableStateOf<AuthModalMode?>(null) }
+    var signInPrefillEmail by remember { mutableStateOf("") }
+    var canResendConfirmation by remember { mutableStateOf(false) }
+
+    fun launchEmailSignUp(profile: PendingOnboardingProfile, password: String) {
+        if (isLoading) return
+        isLoading = true
+        errorMessage = null
+        infoMessage = null
+        scope.launch {
+            try {
+                signUpWithEmailPassword(context, profile, password)
+                    .onSuccess { outcome ->
+                        if (outcome == EmailSignUpOutcome.SIGNED_IN) {
+                            activeModal = null
+                            onAuthSuccess()
+                        } else {
+                            signInPrefillEmail = profile.email
+                            canResendConfirmation = true
+                            infoMessage = "Compte créé ! Un e-mail de confirmation a été envoyé à ${profile.email}. " +
+                                "Cliquez sur le lien qu'il contient, puis connectez-vous ici."
+                            activeModal = AuthModalMode.SIGN_IN
+                        }
+                    }
+                    .onFailure { errorMessage = emailAuthErrorMessage(it) }
+            } finally {
+                isLoading = false
+            }
+        }
+    }
+
+    fun launchEmailSignIn(email: String, password: String) {
+        if (isLoading) return
+        isLoading = true
+        errorMessage = null
+        infoMessage = null
+        scope.launch {
+            try {
+                signInWithEmailPassword(context, email, password)
+                    .onSuccess {
+                        activeModal = null
+                        onAuthSuccess()
+                    }
+                    .onFailure { err ->
+                        val code = (err as? SupabaseApiException)?.errorCode.orEmpty()
+                        if (code == "email_not_confirmed" ||
+                            err.localizedMessage.orEmpty().contains("Email not confirmed", ignoreCase = true)
+                        ) {
+                            canResendConfirmation = true
+                            signInPrefillEmail = email
+                        }
+                        errorMessage = emailAuthErrorMessage(err)
+                    }
+            } finally {
+                isLoading = false
+            }
+        }
+    }
+
+    fun launchResendConfirmation(email: String) {
+        if (isLoading) return
+        isLoading = true
+        errorMessage = null
+        scope.launch {
+            try {
+                resendEmailConfirmation(context, email)
+                    .onSuccess {
+                        infoMessage = "Nouvel e-mail de confirmation envoyé à ${email.trim()}."
+                    }
+                    .onFailure { errorMessage = emailAuthErrorMessage(it) }
+            } finally {
+                isLoading = false
+            }
+        }
+    }
 
     fun launchGoogleAuth(pendingProfile: PendingOnboardingProfile? = null) {
         if (isLoading) return
         isLoading = true
         errorMessage = null
+        infoMessage = null
         if (pendingProfile != null) {
             onPendingProfilePrepared(pendingProfile)
         }
@@ -334,10 +501,12 @@ fun AuthScreen(
             isModalOpen = activeModal != null,
             onOpenSignUpForm = {
                 errorMessage = null
+                infoMessage = null
                 activeModal = AuthModalMode.SIGN_UP
             },
             onOpenSignInForm = {
                 errorMessage = null
+                infoMessage = null
                 activeModal = AuthModalMode.SIGN_IN
             },
             onGoogleSignIn = { launchGoogleAuth(null) }
@@ -349,12 +518,18 @@ fun AuthScreen(
                 initialReferralCode = initialReferralCode,
                 isLoading = isLoading,
                 errorMessage = errorMessage,
+                infoMessage = infoMessage,
+                signInPrefillEmail = signInPrefillEmail,
+                canResendConfirmation = canResendConfirmation,
                 onDismiss = { if (!isLoading) activeModal = null },
                 onSwitchMode = { next ->
                     errorMessage = null
+                    infoMessage = null
                     activeModal = next
                 },
-                onSubmitSignUpWithGoogle = { profile -> launchGoogleAuth(profile) },
+                onSubmitSignUpWithEmail = { profile, password -> launchEmailSignUp(profile, password) },
+                onSubmitSignInWithEmail = { email, password -> launchEmailSignIn(email, password) },
+                onResendConfirmation = { email -> launchResendConfirmation(email) },
                 onSubmitSignInWithGoogle = { launchGoogleAuth(null) }
             )
         }

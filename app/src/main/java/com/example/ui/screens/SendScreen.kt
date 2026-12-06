@@ -494,11 +494,21 @@ fun SendScreen(
 
         Spacer(modifier = Modifier.height(32.dp))
 
+        Text(
+            text = "Les envois crypto sont désactivés jusqu'à la configuration d'un serveur de signature fiable.",
+            color = TextMuted,
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("send_unavailable_notice")
+        )
+
         // 5. Send Gradient Button
         CryptoGradientButton(
-            text = "Send ${sendState.selectedAssetSymbol}",
+            text = "Envoi indisponible",
             onClick = { viewModel.executeSend() },
             isLoading = sendState.isSending,
+            enabled = false,
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("send_action_button")

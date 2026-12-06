@@ -31,6 +31,8 @@ data class SignUpValidationResult(
     val phoneError: String? = null,
     val referralError: String? = null,
     val termsError: String? = null,
+    val passwordError: String? = null,
+    val passwordConfirmationError: String? = null,
     val cleanFirstName: String = "",
     val cleanLastName: String = "",
     val cleanEmail: String = "",
@@ -43,7 +45,9 @@ data class SignUpValidationResult(
             emailError == null &&
             phoneError == null &&
             referralError == null &&
-            termsError == null
+            termsError == null &&
+            passwordError == null &&
+            passwordConfirmationError == null
 
     val fullName: String
         get() = listOf(cleanFirstName, cleanLastName)
@@ -140,6 +144,32 @@ object AuthFormValidator {
         return null
     }
 
+    const val PASSWORD_MIN_LENGTH = 8
+    private const val PASSWORD_MAX_LENGTH = 72
+
+    fun validatePassword(raw: String): String? = when {
+        raw.isEmpty() -> "Le mot de passe est obligatoire."
+        raw.length < PASSWORD_MIN_LENGTH -> "Le mot de passe doit contenir au moins $PASSWORD_MIN_LENGTH caractères."
+        raw.length > PASSWORD_MAX_LENGTH -> "Le mot de passe ne peut pas dépasser $PASSWORD_MAX_LENGTH caractères."
+        raw.isBlank() || raw.none { it.isLetter() } || raw.none { it.isDigit() } ->
+            "Le mot de passe doit contenir au moins une lettre et un chiffre."
+        else -> null
+    }
+
+    fun validatePasswordConfirmation(password: String, confirmation: String): String? = when {
+        confirmation.isEmpty() -> "Confirmez votre mot de passe."
+        confirmation != password -> "Les mots de passe ne correspondent pas."
+        else -> null
+    }
+
+    fun validateSignInForm(email: String, password: String): Pair<String?, String?> =
+        validateEmail(email, required = true) to
+            (if (password.isEmpty()) "Le mot de passe est obligatoire." else null)
+
+    /**
+     * [password] / [passwordConfirmation] are validated only when provided
+     * (e-mail + password sign-up); null keeps the Google-only flow unchanged.
+     */
     fun validateSignUpForm(
         firstName: String,
         lastName: String,
@@ -147,7 +177,9 @@ object AuthFormValidator {
         dialCode: CountryDialCode,
         phoneLocal: String,
         referralCode: String,
-        acceptedTerms: Boolean
+        acceptedTerms: Boolean,
+        password: String? = null,
+        passwordConfirmation: String? = null
     ): SignUpValidationResult {
         val cleanFirst = firstName.trim()
         val cleanLast = lastName.trim()
@@ -182,6 +214,12 @@ object AuthFormValidator {
             phoneError = phoneErr,
             referralError = refErr,
             termsError = termsErr,
+            passwordError = password?.let { validatePassword(it) },
+            passwordConfirmationError = if (password != null && passwordConfirmation != null) {
+                validatePasswordConfirmation(password, passwordConfirmation)
+            } else {
+                null
+            },
             cleanFirstName = cleanFirst,
             cleanLastName = cleanLast,
             cleanEmail = cleanMail,

@@ -1008,6 +1008,49 @@ class ExampleUnitTest {
   }
 
   @Test
+  fun `email password sign-up validates password strength and confirmation`() {
+    val v = com.example.ui.auth.AuthFormValidator
+    val haiti = com.example.ui.auth.SUPPORTED_DIAL_CODES.first { it.iso == "HT" }
+    fun signUp(password: String, confirmation: String) = v.validateSignUpForm(
+      firstName = "Jean", lastName = "Pierre", email = "jean@example.com",
+      dialCode = haiti, phoneLocal = "3736 5699", referralCode = "", acceptedTerms = true,
+      password = password, passwordConfirmation = confirmation
+    )
+
+    assertTrue(signUp("motdepasse1", "motdepasse1").isValid)
+    assertNotNull(signUp("court1", "court1").passwordError)            // < 8 characters
+    assertNotNull(signUp("seulementdeslettres", "seulementdeslettres").passwordError)
+    assertNotNull(signUp("12345678", "12345678").passwordError)        // no letter
+    assertNotNull(signUp("a".repeat(72) + "1", "a".repeat(72) + "1").passwordError) // > 72 bytes
+    val mismatch = signUp("motdepasse1", "motdepasse2")
+    assertNull(mismatch.passwordError)
+    assertNotNull(mismatch.passwordConfirmationError)
+    assertFalse(mismatch.isValid)
+
+    // Sign-in requires both e-mail and password
+    assertEquals(null to null, v.validateSignInForm("user@onewallet.app", "x"))
+    assertNotNull(v.validateSignInForm("", "x").first)
+    assertNotNull(v.validateSignInForm("user@onewallet.app", "").second)
+  }
+
+  @Test
+  fun `sign-up metadata is rebuilt into the onboarding profile only when present`() {
+    assertNull(com.example.ui.auth.pendingProfileFromSignupMetadata(emptyMap(), "a@b.co"))
+    val profile = com.example.ui.auth.pendingProfileFromSignupMetadata(
+      mapOf(
+        "first_name" to "Jean", "last_name" to "Pierre", "full_name" to "Jean Pierre",
+        "phone_number" to "+50937365699", "referral_code" to "ONE8X2K", "preferred_currency" to "USD"
+      ),
+      "jean@example.com"
+    )!!
+    assertEquals("Jean Pierre", profile.fullName)
+    assertEquals("+50937365699", profile.phoneNumber)
+    assertEquals("ONE8X2K", profile.referralCode)
+    assertEquals(com.example.model.OneCurrency.USD, profile.preferredCurrency)
+    assertEquals("jean@example.com", profile.email)
+  }
+
+  @Test
   fun `financial dashboard multi filter combines type currency status and date range accurately`() {
     val nowMs = 1_750_000_000_000L
     val dayMs = 24L * 60L * 60L * 1000L
@@ -1099,12 +1142,12 @@ class ExampleUnitTest {
   fun `tranzak http error mapper formats 404, 401, 403, 400, 5xx and network exceptions clearly`() {
     val html404 = com.example.data.TranzakHttpErrorMapper.mapHttpError(404, "<html>Not Found</html>")
     assertTrue(html404.contains("HTTP 404"))
-    assertTrue(html404.contains("tranzakApi"))
+    assertTrue(html404.contains("Fonction Tranzak Supabase"))
 
     val txMissing404 = com.example.data.TranzakHttpErrorMapper.mapHttpError(404, """{"error":"Payment not found"}""")
     assertTrue(txMissing404.contains("Transaction Tranzak introuvable"))
 
-    val auth401 = com.example.data.TranzakHttpErrorMapper.mapHttpError(401, """{"error":"Invalid or expired Firebase ID token."}""")
+    val auth401 = com.example.data.TranzakHttpErrorMapper.mapHttpError(401, """{"error":"Invalid or expired Supabase access token."}""")
     assertTrue(auth401.contains("HTTP 401"))
 
     val forbidden403 = com.example.data.TranzakHttpErrorMapper.mapHttpError(403, """{"error":"Invalid webhook signature"}""")

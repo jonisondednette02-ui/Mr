@@ -525,6 +525,14 @@ fun TransferSummaryConfirmationDialog(
                     }
                 }
 
+                if (biometricEnabled && !allowBiometric) {
+                    Text(
+                        text = "La confirmation biométrique n'est pas encore vérifiée par le serveur. Utilisez votre code PIN.",
+                        color = TextSecondary,
+                        fontSize = 12.sp
+                    )
+                }
+
                 if (!hasPinConfigured) {
                     Text(
                         text = "Configurez votre code PIN dans votre Profil pour confirmer et sécuriser ce paiement.",

@@ -32,10 +32,13 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -57,6 +60,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -74,6 +78,8 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
@@ -114,9 +120,14 @@ fun AuthFormBottomSheet(
     initialReferralCode: String = "",
     isLoading: Boolean,
     errorMessage: String?,
+    infoMessage: String? = null,
+    signInPrefillEmail: String = "",
+    canResendConfirmation: Boolean = false,
     onDismiss: () -> Unit,
     onSwitchMode: (AuthModalMode) -> Unit,
-    onSubmitSignUpWithGoogle: (PendingOnboardingProfile) -> Unit,
+    onSubmitSignUpWithEmail: (PendingOnboardingProfile, String) -> Unit,
+    onSubmitSignInWithEmail: (String, String) -> Unit,
+    onResendConfirmation: (String) -> Unit,
     onSubmitSignInWithGoogle: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -135,8 +146,18 @@ fun AuthFormBottomSheet(
     var signUpErrors by remember { mutableStateOf(SignUpValidationResult()) }
     var hasAttemptedSignUpSubmit by remember { mutableStateOf(false) }
 
-    var loginEmailHint by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var passwordConfirmation by remember { mutableStateOf("") }
+    var passwordVisible by remember { mutableStateOf(false) }
+
+    var loginEmailHint by remember { mutableStateOf(signInPrefillEmail) }
     var loginEmailError by remember { mutableStateOf<String?>(null) }
+    var loginPassword by remember { mutableStateOf("") }
+    var loginPasswordError by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(signInPrefillEmail) {
+        if (signInPrefillEmail.isNotBlank()) loginEmailHint = signInPrefillEmail
+    }
 
     if (showTermsDialog) {
         AlertDialog(
@@ -157,12 +178,12 @@ fun AuthFormBottomSheet(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = "1. Authentification sécurisée : Votre compte ONE WALLET utilise Google Sign-In OAuth 2.0 ainsi qu'un code PIN / Biométrie locale pour valider les transactions.",
+                        text = "1. Authentification sécurisée : Votre compte ONE WALLET est protégé par votre e-mail et mot de passe (ou Google Sign-In) ainsi qu'un code PIN pour valider les transactions.",
                         fontSize = 13.sp,
                         lineHeight = 18.sp
                     )
                     Text(
-                        text = "2. Confidentialité des données : Aucune donnée bancaire sensible ni mot de passe en clair n'est enregistré. Vos informations (Nom, Prénom, E-mail, Téléphone) servent uniquement à identifier votre portefeuille et vos transferts.",
+                        text = "2. Confidentialité des données : Aucune donnée bancaire sensible n'est enregistrée et votre mot de passe n'est jamais stocké en clair. Vos informations (Nom, Prénom, E-mail, Téléphone) servent uniquement à identifier votre portefeuille et vos transferts.",
                         fontSize = 13.sp,
                         lineHeight = 18.sp
                     )
@@ -286,6 +307,25 @@ fun AuthFormBottomSheet(
                 }
             }
 
+            // Info Banner (e-mail confirmation sent, etc.)
+            AnimatedVisibility(visible = !infoMessage.isNullOrBlank()) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = CryptoGreen.copy(alpha = 0.12f),
+                    border = BorderStroke(1.dp, CryptoGreen.copy(alpha = 0.45f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("auth_modal_info_banner")
+                ) {
+                    Text(
+                        text = infoMessage.orEmpty(),
+                        color = CryptoGreen,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                    )
+                }
+            }
+
             AnimatedContent(
                 targetState = mode,
                 transitionSpec = { fadeIn() togetherWith fadeOut() },
@@ -378,7 +418,7 @@ fun AuthFormBottomSheet(
                                 },
                                 enabled = !isLoading,
                                 isError = signUpErrors.emailError != null,
-                                label = { Text("Adresse e-mail Google *") },
+                                label = { Text("Adresse e-mail *") },
                                 placeholder = { Text("exemple@gmail.com", color = TextMuted) },
                                 leadingIcon = {
                                     Icon(Icons.Default.Email, contentDescription = null, tint = NeonCyan)
@@ -393,6 +433,62 @@ fun AuthFormBottomSheet(
                             FieldErrorText(
                                 error = signUpErrors.emailError,
                                 tag = "signup_email_error"
+                            )
+                        }
+
+                        // Mot de passe + confirmation
+                        Column {
+                            PasswordField(
+                                value = password,
+                                onValueChange = {
+                                    password = it
+                                    signUpErrors = signUpErrors.copy(
+                                        passwordError = if (hasAttemptedSignUpSubmit) AuthFormValidator.validatePassword(it) else null
+                                    )
+                                },
+                                label = "Mot de passe *",
+                                visible = passwordVisible,
+                                onToggleVisibility = { passwordVisible = !passwordVisible },
+                                enabled = !isLoading,
+                                isError = signUpErrors.passwordError != null,
+                                testTagName = "signup_password_input"
+                            )
+                            if (signUpErrors.passwordError == null) {
+                                Text(
+                                    text = "Au moins ${AuthFormValidator.PASSWORD_MIN_LENGTH} caractères, avec lettres et chiffres.",
+                                    color = TextMuted,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    modifier = Modifier.padding(start = 4.dp, top = 4.dp)
+                                )
+                            }
+                            FieldErrorText(
+                                error = signUpErrors.passwordError,
+                                tag = "signup_password_error"
+                            )
+                        }
+                        Column {
+                            PasswordField(
+                                value = passwordConfirmation,
+                                onValueChange = {
+                                    passwordConfirmation = it
+                                    signUpErrors = signUpErrors.copy(
+                                        passwordConfirmationError = if (hasAttemptedSignUpSubmit) {
+                                            AuthFormValidator.validatePasswordConfirmation(password, it)
+                                        } else {
+                                            null
+                                        }
+                                    )
+                                },
+                                label = "Confirmer le mot de passe *",
+                                visible = passwordVisible,
+                                onToggleVisibility = { passwordVisible = !passwordVisible },
+                                enabled = !isLoading,
+                                isError = signUpErrors.passwordConfirmationError != null,
+                                testTagName = "signup_password_confirm_input"
+                            )
+                            FieldErrorText(
+                                error = signUpErrors.passwordConfirmationError,
+                                tag = "signup_password_confirm_error"
                             )
                         }
 
@@ -581,7 +677,7 @@ fun AuthFormBottomSheet(
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = "Compte sécurisé par Google Sign-In OAuth 2.0 : aucun mot de passe n'est stocké, et vos données existantes sont toujours préservées.",
+                                    text = "Après l'inscription, confirmez votre adresse via le lien reçu par e-mail. Votre mot de passe est chiffré par Supabase Auth et n'est jamais stocké en clair.",
                                     color = TextSecondary,
                                     fontSize = 11.sp,
                                     lineHeight = 15.sp
@@ -661,12 +757,14 @@ fun AuthFormBottomSheet(
                                     dialCode = selectedDialCode,
                                     phoneLocal = phoneLocal,
                                     referralCode = referralCode,
-                                    acceptedTerms = acceptedTerms
+                                    acceptedTerms = acceptedTerms,
+                                    password = password,
+                                    passwordConfirmation = passwordConfirmation
                                 )
                                 signUpErrors = validation
                                 if (!validation.isValid) return@Button
 
-                                onSubmitSignUpWithGoogle(
+                                onSubmitSignUpWithEmail(
                                     PendingOnboardingProfile(
                                         firstName = validation.cleanFirstName,
                                         lastName = validation.cleanLastName,
@@ -676,7 +774,8 @@ fun AuthFormBottomSheet(
                                         preferredCurrency = preferredCurrency,
                                         referralCode = validation.cleanReferralCode,
                                         acceptedTerms = true
-                                    )
+                                    ),
+                                    password
                                 )
                             },
                             enabled = !isLoading,
@@ -722,9 +821,10 @@ fun AuthFormBottomSheet(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
-                                        Image(
-                                            painter = painterResource(id = R.drawable.ic_google_logo),
+                                        Icon(
+                                            imageVector = Icons.Default.Person,
                                             contentDescription = null,
+                                            tint = Color.White,
                                             modifier = Modifier.size(20.dp)
                                         )
                                         Text(
@@ -750,7 +850,7 @@ fun AuthFormBottomSheet(
                     }
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        // Adresse e-mail Google (optionnel / vérification de format)
+                        // Adresse e-mail du compte
                         Column {
                             OutlinedTextField(
                                 value = loginEmailHint,
@@ -760,7 +860,7 @@ fun AuthFormBottomSheet(
                                 },
                                 enabled = !isLoading,
                                 isError = loginEmailError != null,
-                                label = { Text("Adresse e-mail (optionnel)") },
+                                label = { Text("Adresse e-mail") },
                                 placeholder = { Text("exemple@gmail.com", color = TextMuted) },
                                 leadingIcon = {
                                     Icon(Icons.Default.Email, contentDescription = null, tint = NeonCyan)
@@ -776,6 +876,98 @@ fun AuthFormBottomSheet(
                                 error = loginEmailError,
                                 tag = "signin_email_error"
                             )
+                        }
+
+                        Column {
+                            PasswordField(
+                                value = loginPassword,
+                                onValueChange = {
+                                    loginPassword = it
+                                    loginPasswordError = null
+                                },
+                                label = "Mot de passe",
+                                visible = passwordVisible,
+                                onToggleVisibility = { passwordVisible = !passwordVisible },
+                                enabled = !isLoading,
+                                isError = loginPasswordError != null,
+                                testTagName = "signin_password_input"
+                            )
+                            FieldErrorText(
+                                error = loginPasswordError,
+                                tag = "signin_password_error"
+                            )
+                        }
+
+                        // Bouton principal "Se connecter"
+                        Button(
+                            onClick = {
+                                if (isLoading) return@Button
+                                val (emailErr, passwordErr) =
+                                    AuthFormValidator.validateSignInForm(loginEmailHint, loginPassword)
+                                loginEmailError = emailErr
+                                loginPasswordError = passwordErr
+                                if (emailErr != null || passwordErr != null) return@Button
+                                onSubmitSignInWithEmail(loginEmailHint.trim(), loginPassword)
+                            },
+                            enabled = !isLoading,
+                            shape = RoundedCornerShape(28.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
+                            contentPadding = PaddingValues(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(54.dp)
+                                .shadow(14.dp, RoundedCornerShape(28.dp), spotColor = Color(0xFF0B4DFF).copy(alpha = 0.55f))
+                                .testTag("signin_submit_button")
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(54.dp)
+                                    .background(
+                                        Brush.horizontalGradient(
+                                            listOf(Color(0xFF0B4DFF), Color(0xFF1D6FFF), ElectricViolet)
+                                        )
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (isLoading) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(20.dp),
+                                        color = Color.White,
+                                        strokeWidth = 2.4.dp
+                                    )
+                                } else {
+                                    Text(
+                                        text = "Se connecter",
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 15.sp
+                                    )
+                                }
+                            }
+                        }
+
+                        if (canResendConfirmation) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 44.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable(enabled = !isLoading) {
+                                        val emailErr = AuthFormValidator.validateEmail(loginEmailHint, required = true)
+                                        loginEmailError = emailErr
+                                        if (emailErr == null) onResendConfirmation(loginEmailHint.trim())
+                                    }
+                                    .testTag("signin_resend_confirmation_button"),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "Renvoyer l'e-mail de confirmation",
+                                    color = NeonCyan,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 13.sp
+                                )
+                            }
                         }
 
                         Surface(
@@ -796,7 +988,7 @@ fun AuthFormBottomSheet(
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = "Votre compte ONE WALLET est authentifié par Google Sign-In OAuth 2.0 et protégé par votre code PIN / Biométrie.",
+                                    text = "Votre compte ONE WALLET est protégé par votre mot de passe et votre code PIN de transaction.",
                                     color = TextSecondary,
                                     fontSize = 11.sp,
                                     lineHeight = 15.sp
@@ -804,23 +996,17 @@ fun AuthFormBottomSheet(
                             }
                         }
 
+                        OrAuthDivider()
+
                         GoogleGlassContinueButton(
                             text = "Continuer avec Google",
                             isLoading = isLoading,
                             onClick = {
                                 if (isLoading) return@GoogleGlassContinueButton
-                                val emailErr = AuthFormValidator.validateSignInEmailHint(loginEmailHint)
-                                if (emailErr != null) {
-                                    loginEmailError = emailErr
-                                    return@GoogleGlassContinueButton
-                                }
-                                loginEmailError = null
                                 onSubmitSignInWithGoogle()
                             },
-                            testTagName = "signin_submit_button"
+                            testTagName = "signin_google_button"
                         )
-
-                        OrAuthDivider()
                     }
                 }
             }
@@ -834,6 +1020,7 @@ fun AuthFormBottomSheet(
                     .clickable(enabled = !isLoading) {
                         signUpErrors = SignUpValidationResult()
                         loginEmailError = null
+                        loginPasswordError = null
                         hasAttemptedSignUpSubmit = false
                         onSwitchMode(
                             if (mode == AuthModalMode.SIGN_UP) AuthModalMode.SIGN_IN else AuthModalMode.SIGN_UP
@@ -871,6 +1058,45 @@ fun AuthFormBottomSheet(
             Spacer(modifier = Modifier.height(6.dp))
         }
     }
+}
+
+@Composable
+private fun PasswordField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    visible: Boolean,
+    onToggleVisibility: () -> Unit,
+    enabled: Boolean,
+    isError: Boolean,
+    testTagName: String
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        enabled = enabled,
+        isError = isError,
+        label = { Text(label) },
+        leadingIcon = {
+            Icon(Icons.Default.Lock, contentDescription = null, tint = NeonCyan)
+        },
+        trailingIcon = {
+            IconButton(onClick = onToggleVisibility, enabled = enabled) {
+                Icon(
+                    imageVector = if (visible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                    contentDescription = if (visible) "Masquer le mot de passe" else "Afficher le mot de passe",
+                    tint = TextSecondary
+                )
+            }
+        },
+        visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
+        singleLine = true,
+        colors = authFieldColors(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag(testTagName)
+    )
 }
 
 @Composable

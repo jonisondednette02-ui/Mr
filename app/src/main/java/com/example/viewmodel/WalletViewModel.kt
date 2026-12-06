@@ -12,7 +12,6 @@ import com.example.model.CryptoAsset
 import com.example.model.NetworkInfo
 import com.example.model.TransactionItem
 import com.example.model.WalletNotification
-import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -157,10 +156,7 @@ class WalletViewModel(
     }
 
     private fun handleStreamError(error: Throwable) {
-        val firestoreError = generateSequence(error) { it.cause }
-            .filterIsInstance<FirebaseFirestoreException>()
-            .firstOrNull()
-        if (firestoreError == null && error is CancellationException) throw error
+        if (error is CancellationException) throw error
         android.util.Log.w("WalletViewModel", "Stream sync warning", error)
         if (currentUid != null) {
             _userNotification.value = "Synchronisation temporairement indisponible. Veuillez réessayer."
@@ -309,54 +305,8 @@ class WalletViewModel(
     }
 
     fun executeSend() {
-        val state = _sendState.value
-        if (state.isSending) return
-        val amount = state.amountInput.toDoubleOrNull() ?: 0.0
-        if (!amount.isFinite() || amount <= 0.0) {
-            _userNotification.value = "Veuillez saisir un montant valide"
-            return
-        }
-        if (state.recipient.isBlank()) {
-            _userNotification.value = "Veuillez renseigner une adresse ou un destinataire"
-            return
-        }
-
-        val asset = assets.value.find { it.symbol.equals(state.selectedAssetSymbol, ignoreCase = true) }
-        if (asset == null || asset.balance < amount) {
-            _userNotification.value = "Solde ${state.selectedAssetSymbol} insuffisant"
-            return
-        }
-
-        val uid = currentUid ?: run {
-            _userNotification.value = "Connectez-vous pour envoyer des cryptos"
-            return
-        }
-
-        viewModelScope.launch {
-            _sendState.update { it.copy(isSending = true) }
-            val success = repository.sendCrypto(
-                uid = uid,
-                assetSymbol = state.selectedAssetSymbol,
-                recipient = state.recipient,
-                amount = amount,
-                note = state.note,
-                network = state.network,
-                feeUsd = state.gasFeeUsd
-            )
-            if (success) {
-                val latestTx = _transactions.value.firstOrNull()
-                _sendState.update {
-                    it.copy(
-                        isSending = false,
-                        showSuccessDialog = true,
-                        lastSentTx = latestTx
-                    )
-                }
-            } else {
-                _sendState.update { it.copy(isSending = false) }
-                _userNotification.value = "Échec de l'envoi"
-            }
-        }
+        _userNotification.value =
+            "Les envois crypto sont désactivés jusqu'à la configuration d'un serveur de signature fiable."
     }
 
     fun dismissSendSuccess() {

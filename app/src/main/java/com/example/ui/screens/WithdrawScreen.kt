@@ -59,6 +59,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -73,6 +74,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.FinancialCalculator
+import com.example.data.LedgerHashUtils
 import com.example.data.ReceiptUtils
 import com.example.data.WithdrawalInputValidator
 import com.example.model.AppScreen
@@ -141,6 +143,8 @@ fun WithdrawScreen(
     var noteInput by remember { mutableStateOf("") }
     var showPinModal by remember { mutableStateOf(false) }
     var selectedWithdrawalDetail by remember { mutableStateOf<WithdrawalRecord?>(null) }
+    var pendingWithdrawalFingerprint by rememberSaveable { mutableStateOf("") }
+    var pendingWithdrawalIdempotencyKey by rememberSaveable { mutableStateOf("") }
 
     val availableWallet = wallets.find { it.currency == selectedCurrency }
     val availableBalance = availableWallet?.availableBalance ?: 0.0
@@ -782,18 +786,31 @@ fun WithdrawScreen(
             onDismiss = { showPinModal = false },
             onOpenProfileForPin = { walletViewModel.navigateTo(AppScreen.PROFILE) },
             onConfirmPin = { pin ->
+                val fingerprint = listOf(
+                    selectedRail.id,
+                    selectedCurrency.code,
+                    FinancialCalculator.roundTwo(parsedAmount).toString(),
+                    cleanDestination
+                ).joinToString("|")
+                if (pendingWithdrawalFingerprint != fingerprint || pendingWithdrawalIdempotencyKey.isBlank()) {
+                    pendingWithdrawalFingerprint = fingerprint
+                    pendingWithdrawalIdempotencyKey = LedgerHashUtils.newIdempotencyKey()
+                }
                 showPinModal = false
                 oneViewModel.submitWithdrawal(
                     rail = selectedRail,
                     currency = selectedCurrency,
                     amount = parsedAmount,
                     destinationAccount = cleanDestination,
-                    pin = pin
+                    pin = pin,
+                    idempotencyKey = pendingWithdrawalIdempotencyKey
                 ) {
                     amountInput = ""
                     destinationAccount = ""
                     noteInput = ""
                     currentStep = 1
+                    pendingWithdrawalFingerprint = ""
+                    pendingWithdrawalIdempotencyKey = ""
                 }
             }
         )

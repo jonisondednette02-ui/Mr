@@ -53,6 +53,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -136,13 +137,16 @@ fun TransferScreen(
     var noteInput by remember { mutableStateOf("") }
     var historyFilter by remember { mutableStateOf("Tous") }
     var showSummaryModal by remember { mutableStateOf(false) }
-    var activeIdempotencyKey by remember { mutableStateOf("") }
+    var activeIdempotencyKey by rememberSaveable { mutableStateOf("") }
+    var activeIdempotencyFingerprint by rememberSaveable { mutableStateOf("") }
     var receiptToView by remember { mutableStateOf<TransferRecord?>(null) }
     var localPreFlightError by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(preselectedRecipient) {
         preselectedRecipient?.let { target ->
             selectedRecipient = target
+            activeIdempotencyKey = ""
+            activeIdempotencyFingerprint = ""
             localPreFlightError = null
             oneViewModel.consumePreselectedTransferRecipient()
         }
@@ -159,6 +163,20 @@ fun TransferScreen(
     val parsedAmount = amountInput.replace(",", ".").toDoubleOrNull() ?: 0.0
     val fee = FinancialCalculator.calculateTransferFee(parsedAmount)
     val totalDebited = FinancialCalculator.roundTwo(parsedAmount + fee)
+    fun idempotencyKeyForCurrentTransfer(): String {
+        val recipient = selectedRecipient ?: return ""
+        val fingerprint = listOf(
+            recipient.userId,
+            selectedCurrency.code,
+            FinancialCalculator.roundTwo(parsedAmount).toString(),
+            noteInput.trim()
+        ).joinToString("|")
+        if (activeIdempotencyFingerprint != fingerprint || activeIdempotencyKey.isBlank()) {
+            activeIdempotencyFingerprint = fingerprint
+            activeIdempotencyKey = LedgerHashUtils.newIdempotencyKey()
+        }
+        return activeIdempotencyKey
+    }
     val maxSendable = remember(availableBalance) {
         TransferValidator.maxSendableAmount(availableBalance)
     }
@@ -662,7 +680,8 @@ fun TransferScreen(
                                 recipientUid = rec.userId,
                                 onVerified = { verifiedEntry ->
                                     selectedRecipient = verifiedEntry
-                                    activeIdempotencyKey = LedgerHashUtils.newIdempotencyKey()
+                                    activeIdempotencyKey = ""
+                                    activeIdempotencyFingerprint = ""
                                     showSummaryModal = true
                                 },
                                 onError = { err ->
@@ -837,11 +856,12 @@ fun TransferScreen(
             biometricEnabled = profile.biometricEnabled,
             pinLockedUntil = profile.pinLockedUntil,
             isSubmitting = isTransferBusy,
+            allowBiometric = false,
             onDismiss = { showSummaryModal = false },
             onOpenProfileForPin = { walletViewModel.navigateTo(AppScreen.PROFILE) },
             onConfirmWithPin = { pin ->
                 val target = selectedRecipient!!
-                val idem = activeIdempotencyKey.ifBlank { LedgerHashUtils.newIdempotencyKey() }
+                val idem = idempotencyKeyForCurrentTransfer()
                 showSummaryModal = false
                 oneViewModel.executeTransfer(
                     recipient = target,
@@ -856,27 +876,11 @@ fun TransferScreen(
                     noteInput = ""
                     selectedRecipient = null
                     query = ""
+                    activeIdempotencyKey = ""
+                    activeIdempotencyFingerprint = ""
                 }
             },
-            onConfirmWithBiometric = {
-                val target = selectedRecipient!!
-                val idem = activeIdempotencyKey.ifBlank { LedgerHashUtils.newIdempotencyKey() }
-                showSummaryModal = false
-                oneViewModel.executeTransfer(
-                    recipient = target,
-                    currency = selectedCurrency,
-                    amount = parsedAmount,
-                    note = noteInput,
-                    pin = "",
-                    biometricVerified = true,
-                    idempotencyKey = idem
-                ) {
-                    amountInput = ""
-                    noteInput = ""
-                    selectedRecipient = null
-                    query = ""
-                }
-            }
+            onConfirmWithBiometric = {}
         )
     }
 

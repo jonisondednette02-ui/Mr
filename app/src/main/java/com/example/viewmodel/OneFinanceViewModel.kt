@@ -32,7 +32,6 @@ import com.example.model.TransferRecord
 import com.example.model.UserDirectoryEntry
 import com.example.model.VirtualCardRequestRecord
 import com.example.model.WithdrawalRecord
-import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -279,10 +278,7 @@ class OneFinanceViewModel(
     }
 
     private fun handleStreamError(error: Throwable) {
-        val firestoreError = generateSequence(error) { it.cause }
-            .filterIsInstance<FirebaseFirestoreException>()
-            .firstOrNull()
-        if (firestoreError == null && error is CancellationException) throw error
+        if (error is CancellationException) throw error
         android.util.Log.w("OneFinanceViewModel", "Stream sync warning", error)
         if (currentUid != null) {
             _actionError.value = "Synchronisation temporairement indisponible. Veuillez réessayer."
@@ -438,7 +434,7 @@ class OneFinanceViewModel(
             }
 
             val cleanRef = pendingProfile?.referralCode.orEmpty().trim()
-            if (cleanRef.isNotBlank()) {
+            if (cleanRef.isNotBlank() && !repository.hasReferralSponsor(uid)) {
                 val loadedProfile = _userProfile.value.takeIf { it.userId == uid }
                     ?: OneUserProfile(
                         userId = uid,
@@ -671,6 +667,7 @@ class OneFinanceViewModel(
         amount: Double,
         destinationAccount: String,
         pin: String,
+        idempotencyKey: String,
         onSubmitted: (WithdrawalRecord) -> Unit = {}
     ) {
         if (_isBusy.value) return
@@ -689,7 +686,8 @@ class OneFinanceViewModel(
                     destinationAccount = destinationAccount,
                     pin = pin,
                     usdToHtgRate = fx?.usdToHtg,
-                    usdtToUsdRate = fx?.usdtToUsd
+                    usdtToUsdRate = fx?.usdtToUsd,
+                    idempotencyKey = idempotencyKey
                 )
                 res.onSuccess { rec ->
                     _actionMessage.value = "Retrait ${rec.referenceCode} soumis avec succès."
@@ -806,9 +804,13 @@ class OneFinanceViewModel(
         note: String,
         pin: String,
         biometricVerified: Boolean = false,
-        idempotencyKey: String = LedgerHashUtils.newIdempotencyKey(),
+        idempotencyKey: String,
         onSuccess: (TransferRecord) -> Unit = {}
     ) {
+        if (biometricVerified) {
+            _actionError.value = "La confirmation biométrique n'est pas encore vérifiée par le serveur. Utilisez votre PIN."
+            return
+        }
         if (_isBusy.value) return
         val uid = currentUid ?: return
         val fx = fxRatesState.value as? FxRatesState.Available

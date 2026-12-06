@@ -69,6 +69,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -172,7 +173,7 @@ fun QrPayScreen(
     var formError by remember { mutableStateOf<String?>(null) }
     var isScanPaused by remember { mutableStateOf(false) }
     var showConfirmationDialog by remember { mutableStateOf(false) }
-    var pendingIdempotencyKey by remember { mutableStateOf("") }
+    var pendingIdempotencyKey by rememberSaveable { mutableStateOf("") }
 
     fun handleDecodedQrValue(rawValue: String) {
         if (isScanPaused || verifiedRecipient != null) return
@@ -817,30 +818,14 @@ fun QrPayScreen(
                         amountInput = ""
                         noteInput = ""
                         isScanPaused = false
+                        pendingIdempotencyKey = ""
                     }
                 )
             },
-            onConfirmWithBiometric = {
-                oneViewModel.executeTransfer(
-                    recipient = beneficiarySnapshot,
-                    currency = selectedCurrency,
-                    amount = amountValue,
-                    note = paymentNote,
-                    pin = "",
-                    biometricVerified = true,
-                    idempotencyKey = pendingIdempotencyKey,
-                    onSuccess = {
-                        showConfirmationDialog = false
-                        verifiedRecipient = null
-                        amountInput = ""
-                        noteInput = ""
-                        isScanPaused = false
-                    }
-                )
-            },
+            onConfirmWithBiometric = {},
             dialogTitle = "Récapitulatif paiement QR",
             amountLabel = "Montant à payer",
-            allowBiometric = true
+            allowBiometric = false
         )
     }
 

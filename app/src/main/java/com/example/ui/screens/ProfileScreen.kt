@@ -101,8 +101,10 @@ import com.example.data.AppPreferencesStore
 import com.example.data.PaymentProofImageHelper
 import com.example.data.ReferralCashbackValidator
 import com.example.data.ReferralCodeHelper
+import com.example.data.SupabaseBackend
 import com.example.model.AppScreen
 import com.example.model.KycStatus
+import com.example.ui.auth.clearDeletedAccountSession
 import com.example.ui.auth.signOutWithGoogle
 import com.example.ui.components.CashbackConvertDialog
 import com.example.ui.components.FrenchStatusBadge
@@ -126,11 +128,9 @@ import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import com.example.viewmodel.OneFinanceViewModel
 import com.example.viewmodel.WalletViewModel
-import com.google.firebase.Firebase
-import com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException
-import com.google.firebase.auth.auth
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.tasks.await
+import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -867,7 +867,7 @@ fun ProfileScreen(
             }
 
             // =========================================================
-            // 6. VÉRIFICATION KYC (Cloud Firestore sécurisé)
+            // 6. VÉRIFICATION KYC (stockage Supabase sécurisé)
             // =========================================================
             ProfileSectionCard(modifier = Modifier.testTag("profile_kyc_section")) {
                 Row(
@@ -1180,8 +1180,10 @@ fun ProfileScreen(
             onRefreshSession = {
                 scope.launch {
                     try {
-                        Firebase.auth.currentUser?.reload()?.await()
+                        SupabaseBackend.get(context).restoreSession()
                         Toast.makeText(context, "Session vérifiée et actualisée.", Toast.LENGTH_SHORT).show()
+                    } catch (error: CancellationException) {
+                        throw error
                     } catch (e: Exception) {
                         Toast.makeText(context, "Actualisation impossible : ${e.localizedMessage}", Toast.LENGTH_SHORT).show()
                     }
@@ -1250,7 +1252,7 @@ fun ProfileScreen(
             title = "Politique de confidentialité",
             items = listOf(
                 "Données collectées" to "Nous utilisons uniquement votre identité, coordonnées et journaux de sécurité nécessaires à la gestion de votre portefeuille.",
-                "Isolation Zero-Trust" to "Vos soldes et transactions ne sont accessibles qu'à votre compte authentifié via Firebase Auth et les règles Firestore strictes.",
+                "Isolation Zero-Trust" to "Vos soldes et transactions ne sont accessibles qu'à votre compte authentifié via Supabase Auth et les politiques de sécurité Postgres.",
                 "Vos droits" to "Vous pouvez modifier vos préférences, exporter vos reçus ou demander la suppression sécurisée de votre compte à tout moment."
             ),
             expandable = false,
@@ -1268,22 +1270,29 @@ fun ProfileScreen(
                     isDeletingAccount = true
                     deleteAccountError = null
                     try {
-                        val user = Firebase.auth.currentUser
-                        if (user == null) {
+                        val backend = SupabaseBackend.get(context)
+                        if (backend.currentUser.value == null) {
                             deleteAccountError = "Aucune session active."
                             isDeletingAccount = false
                             return@launch
                         }
-                        user.delete().await()
+                        backend.invokeFunction("delete-account", JSONObject())
                         viewModel.signOutCleanup()
                         oneViewModel.signOutCleanup()
-                        signOutWithGoogle(context)
+                        clearDeletedAccountSession(context)
                         showDeleteAccountDialog = false
                         Toast.makeText(context, "Compte supprimé.", Toast.LENGTH_LONG).show()
-                    } catch (_: FirebaseAuthRecentLoginRequiredException) {
-                        deleteAccountError = "Sécurité Firebase : veuillez vous déconnecter et vous reconnecter récemment avant de supprimer votre compte."
+                    } catch (error: CancellationException) {
+                        throw error
                     } catch (e: Exception) {
-                        deleteAccountError = e.localizedMessage ?: "Suppression impossible pour le moment."
+                        val message = e.localizedMessage.orEmpty()
+                        deleteAccountError = when {
+                            message.contains("Sign in again", ignoreCase = true) ->
+                                "Pour votre sécurité, reconnectez-vous puis réessayez de supprimer votre compte."
+                            message.contains("Resolve pending", ignoreCase = true) ->
+                                "Traitez vos paiements, retraits et envois crypto en attente avant de supprimer votre compte."
+                            else -> message.ifBlank { "Suppression impossible pour le moment." }
+                        }
                     } finally {
                         isDeletingAccount = false
                     }

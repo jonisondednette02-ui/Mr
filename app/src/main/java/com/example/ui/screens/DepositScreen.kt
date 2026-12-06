@@ -51,7 +51,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -91,6 +93,9 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+private val TRANZAK_HTG_ONLY_METHODS = setOf("moncash", "natcash")
+private val TRANZAK_FINAL_STATUSES = setOf("completed", "failed", "cancelled", "declined", "refunded")
+
 @Composable
 fun DepositScreen(
     walletViewModel: WalletViewModel,
@@ -116,6 +121,25 @@ fun DepositScreen(
 
     LaunchedEffect(Unit) {
         oneViewModel.refreshTranzakSessions()
+    }
+
+    // Tranzak always charges MonCash/NatCash in HTG (USD would be converted).
+    LaunchedEffect(tranzakMethod, selectedCurrency) {
+        if (tranzakMethod in TRANZAK_HTG_ONLY_METHODS && selectedCurrency != OneCurrency.HTG) {
+            selectedCurrency = OneCurrency.HTG
+        }
+    }
+
+    // Tranzak sends the payer to the dashboard-configured return URL, not back
+    // into the app, so re-check a pending session whenever the user returns.
+    val latestTranzakSession by rememberUpdatedState(activeTranzakSession)
+    LifecycleResumeEffect(Unit) {
+        latestTranzakSession?.let { session ->
+            if (!session.credited && session.status.lowercase() !in TRANZAK_FINAL_STATUSES) {
+                oneViewModel.verifyTranzakDeposit(session.transactionId, forceProviderVerify = true)
+            }
+        }
+        onPauseOrDispose { }
     }
 
     BackHandler {
@@ -491,7 +515,8 @@ private fun TranzakCheckoutSection(
         "natcash" to "NatCash",
         "card" to "Carte Visa / MC"
     )
-    val currencies = listOf(OneCurrency.HTG, OneCurrency.USD)
+    val htgOnly = selectedMethod in TRANZAK_HTG_ONLY_METHODS
+    val currencies = if (htgOnly) listOf(OneCurrency.HTG) else listOf(OneCurrency.HTG, OneCurrency.USD)
     val quickAmounts = remember(selectedCurrency) {
         if (selectedCurrency == OneCurrency.HTG) {
             listOf("500", "1000", "2500", "5000")
@@ -592,6 +617,13 @@ private fun TranzakCheckoutSection(
                             }
                         }
                     }
+                }
+                if (htgOnly) {
+                    Text(
+                        text = "MonCash et NatCash sont toujours facturés en gourdes (HTG).",
+                        color = TextMuted,
+                        fontSize = 11.sp
+                    )
                 }
 
                 OutlinedTextField(

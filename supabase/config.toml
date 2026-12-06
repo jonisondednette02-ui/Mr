@@ -1,0 +1,4 @@
+project_id = "khsqxfzdziixwjhuugfx"
+
+[functions.tranzak]
+verify_jwt = false

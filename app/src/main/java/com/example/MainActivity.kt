@@ -47,11 +47,12 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.data.FirestoreWalletRepository
 import com.example.data.OneFinanceRepository
 import com.example.data.ReferralCodeHelper
+import com.example.data.SupabaseBackend
 import com.example.model.AppScreen
 import com.example.ui.auth.AuthScreen
 import com.example.ui.auth.PendingOnboardingProfile
 import com.example.ui.auth.attemptAutoSignIn
-import com.example.ui.auth.observeAuthState
+import com.example.ui.auth.pendingProfileFromSignupMetadata
 import com.example.ui.components.CryptoBottomNavBar
 import com.example.ui.components.OneOperationFeedbackBanner
 import com.example.ui.screens.AccountWalletScreen
@@ -77,9 +78,9 @@ import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.ObsidianBlack
 import com.example.viewmodel.OneFinanceViewModel
 import com.example.viewmodel.WalletViewModel
-import com.google.firebase.Firebase
-import com.google.firebase.auth.auth
-import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import android.util.Log
 
 class MainActivity : FragmentActivity() {
 
@@ -116,14 +117,28 @@ class MainActivity : FragmentActivity() {
         setContent {
             MyApplicationTheme {
                 val context = LocalContext.current
-                val currentUser by Firebase.auth.observeAuthState()
-                    .collectAsStateWithLifecycle(initialValue = Firebase.auth.currentUser)
+                val backend = remember(context) { SupabaseBackend.get(context) }
+                val currentUser by backend.currentUser.collectAsStateWithLifecycle()
                 var showSplash by rememberSaveable { mutableStateOf(true) }
                 var autoSignInAttempted by rememberSaveable { mutableStateOf(false) }
                 var isAttemptingAutoSignIn by remember { mutableStateOf(false) }
                 var pendingOnboardingProfile by remember { mutableStateOf<PendingOnboardingProfile?>(null) }
                 val incomingRefCode by deepLinkReferralState
                 val incomingTranzakTxId by deepLinkTranzakTxIdState
+
+                LaunchedEffect(backend) {
+                    try {
+                        backend.restoreSession()
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (error: Exception) {
+                        Toast.makeText(
+                            context,
+                            error.localizedMessage ?: "Impossible de restaurer la session Supabase.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
 
                 LaunchedEffect(showSplash, currentUser) {
                     if (!showSplash && currentUser == null && !autoSignInAttempted) {
@@ -164,61 +179,72 @@ class MainActivity : FragmentActivity() {
                                     onAuthSuccess = {}
                                 )
                             } else {
-                                key(user.uid) {
+                                key(user.id) {
                                     val walletViewModel: WalletViewModel = viewModel(
-                                        key = user.uid,
+                                        key = user.id,
                                         factory = viewModelFactory {
                                             initializer {
                                                 val app = checkNotNull(this[APPLICATION_KEY])
-                                                val firestoreDb = FirebaseFirestore.getInstance(
-                                                    app.getString(R.string.firestore_database_id)
-                                                )
                                                 WalletViewModel(
-                                                    FirestoreWalletRepository(firestoreDb, Firebase.auth)
+                                                    FirestoreWalletRepository(SupabaseBackend.get(app))
                                                 )
                                             }
                                         }
                                     )
                                     val oneViewModel: OneFinanceViewModel = viewModel(
-                                        key = user.uid,
+                                        key = user.id,
                                         factory = viewModelFactory {
                                             initializer {
                                                 val app = checkNotNull(this[APPLICATION_KEY])
-                                                val firestoreDb = FirebaseFirestore.getInstance(
-                                                    app.getString(R.string.firestore_database_id)
-                                                )
                                                 OneFinanceViewModel(
-                                                    OneFinanceRepository(firestoreDb, Firebase.auth)
+                                                    OneFinanceRepository(SupabaseBackend.get(app))
                                                 )
                                             }
                                         }
                                     )
 
                                     LaunchedEffect(
-                                        user.uid,
+                                        user.id,
                                         user.displayName,
                                         user.email,
-                                        user.isEmailVerified,
+                                        user.emailVerified,
                                         user.phoneNumber,
                                         user.photoUrl
                                     ) {
                                         val resolvedName = user.displayName.orEmpty().ifBlank { "Utilisateur ONE" }
                                         val resolvedEmail = user.email.orEmpty()
                                         walletViewModel.connectUserSession(
-                                            uid = user.uid,
+                                            uid = user.id,
                                             displayName = resolvedName,
                                             email = resolvedEmail,
-                                            emailVerified = user.isEmailVerified
+                                            emailVerified = user.emailVerified
                                         )
-                                        val pendingToApply = pendingOnboardingProfile
+                                        // E-mail sign-ups keep their form fields in user_metadata
+                                        // (they survive e-mail confirmation); they are applied once.
+                                        val signupMetadataProfile = pendingProfileFromSignupMetadata(
+                                            user.pendingSignupMetadata,
+                                            resolvedEmail
+                                        )
+                                        val pendingToApply = pendingOnboardingProfile ?: signupMetadataProfile
                                         pendingOnboardingProfile = null
+                                        if (signupMetadataProfile != null) {
+                                            launch {
+                                                try {
+                                                    backend.markSignupProfileApplied()
+                                                } catch (error: CancellationException) {
+                                                    throw error
+                                                } catch (error: Exception) {
+                                                    Log.w("MainActivity", "Unable to clear sign-up metadata flag", error)
+                                                }
+                                            }
+                                        }
                                         oneViewModel.connectSession(
-                                            uid = user.uid,
+                                            uid = user.id,
                                             displayName = resolvedName,
                                             email = resolvedEmail,
-                                            emailVerified = user.isEmailVerified,
+                                            emailVerified = user.emailVerified,
                                             phoneNumber = user.phoneNumber.orEmpty(),
-                                            photoUrl = user.photoUrl?.toString().orEmpty(),
+                                            photoUrl = user.photoUrl,
                                             pendingProfile = pendingToApply
                                         )
                                     }

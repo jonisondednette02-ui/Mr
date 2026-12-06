@@ -3,7 +3,6 @@ plugins {
   alias(libs.plugins.kotlin.compose)
   // alias(libs.plugins.google.devtools.ksp)
   alias(libs.plugins.secrets)
-  alias(libs.plugins.google.services)
 }
 
 android {
@@ -18,7 +17,6 @@ android {
     versionName = "1.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-    buildConfigField("String", "TRANZAK_BACKEND_URL", "\"https://us-east1-mrjs-9a105.cloudfunctions.net/tranzakApi\"")
   }
 
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,
@@ -79,9 +77,6 @@ android {
 secrets {
   propertiesFileName = ".env"
   defaultPropertiesFileName = ".env.example"
-  ignoreList.add("FIREBASE_APPCHECK_DEBUG_TOKEN")
-  ignoreList.add("TRANZAK_APP_ID")
-  ignoreList.add("TRANZAK_APP_KEY")
   ignoreList.add("TRANZAK_API_KEY")
   ignoreList.add("TRANZAK_WEBHOOK_SECRET")
 }
@@ -109,9 +104,6 @@ dependencies {
   // implementation(libs.androidx.navigation.compose)
   // implementation(libs.androidx.room.ktx)
   // implementation(libs.androidx.room.runtime)
-  implementation(platform(libs.firebase.bom))
-  implementation(libs.firebase.firestore)
-  implementation(libs.firebase.auth)
   implementation(libs.androidx.credentials)
   implementation(libs.androidx.credentials.play.services)
   implementation(libs.googleid)

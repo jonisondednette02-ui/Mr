@@ -1,13 +1,10 @@
 package com.example.data
 
+import android.net.Uri
 import com.example.BuildConfig
 import com.example.model.OneCurrency
-import com.google.firebase.Firebase
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.auth
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -71,7 +68,7 @@ internal object TranzakHttpErrorMapper {
                 if (detail.equals("Payment not found", ignoreCase = true)) {
                     "Transaction Tranzak introuvable côté serveur (HTTP 404)."
                 } else {
-                    "Endpoint Tranzak Cloud Functions introuvable (HTTP 404). Déployez tranzakApi sur Firebase (région us-east1)."
+                    "Fonction Tranzak Supabase introuvable (HTTP 404). Vérifiez son déploiement."
                 }
             }
             401 -> "Authentification expirée ou non autorisée (HTTP 401). Veuillez vous reconnecter puis réessayer."
@@ -101,6 +98,10 @@ internal object TranzakHttpErrorMapper {
     fun mapNetworkException(throwable: Throwable): IllegalStateException {
         return when (throwable) {
             is TranzakHttpException -> throwable
+            is SupabaseApiException -> IllegalStateException(
+                "Erreur Supabase (${throwable.statusCode}) : ${throwable.message}",
+                throwable
+            )
             is IllegalStateException -> throwable
             is SocketTimeoutException -> IllegalStateException(
                 "Délai d'attente dépassé lors de la communication avec Tranzak. Veuillez réessayer."
@@ -117,13 +118,13 @@ internal object TranzakHttpErrorMapper {
 }
 
 /**
- * Client communicating strictly with ONE WALLET's Firebase Cloud Functions endpoints
+ * Client communicating strictly with ONE WALLET's Supabase Edge Function endpoints
  * (`/api/tranzak/...`). Never embeds Tranzak server secrets in Android
  * and never confirms payments from client redirects alone.
  */
 class TranzakPaymentClient(
-    private val auth: FirebaseAuth = Firebase.auth,
-    private val backendBaseUrl: String = BuildConfig.TRANZAK_BACKEND_URL,
+    private val backend: SupabaseBackend? = SupabaseBackend.currentOrNull(),
+    private val backendBaseUrl: String = BuildConfig.SUPABASE_TRANZAK_FUNCTION_URL,
     private val httpClient: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
@@ -135,29 +136,30 @@ class TranzakPaymentClient(
         val cleanBase = backendBaseUrl.trim().trimEnd('/')
         if (cleanBase.isBlank()) {
             throw IllegalStateException(
-                "URL du backend Tranzak non configurée. Déployez tranzakApi sur Firebase (région us-east1)."
+                "URL de la fonction Tranzak Supabase non configurée."
             )
+        }
+        if (!cleanBase.startsWith("https://")) {
+            throw IllegalStateException("L’URL de la fonction Tranzak doit utiliser HTTPS.")
         }
         return cleanBase
     }
 
-    private suspend fun requireFirebaseBearerToken(forceRefresh: Boolean = false): String {
-        val user = auth.currentUser
-            ?: throw IllegalStateException("Veuillez vous connecter avec Google avant d'utiliser Tranzak.")
-        val tokenResult = user.getIdToken(forceRefresh).await()
-        return tokenResult.token
-            ?: throw IllegalStateException("Impossible d'obtenir le jeton d'authentification Firebase.")
-    }
+    private fun requireBackend(): SupabaseBackend = backend
+        ?: throw IllegalStateException("Session Supabase indisponible. Connectez-vous puis réessayez.")
+
+    private suspend fun requireSupabaseBearerToken(forceRefresh: Boolean = false): String =
+        requireBackend().accessToken(forceRefresh)
 
     private suspend fun executeAuthenticatedJsonRequest(
-        buildRequest: (idToken: String) -> Request
+        buildRequest: (accessToken: String) -> Request
     ): JSONObject {
-        val firstToken = requireFirebaseBearerToken(forceRefresh = false)
+        val firstToken = requireSupabaseBearerToken(forceRefresh = false)
         return try {
             executeJsonRequest(buildRequest(firstToken))
         } catch (httpErr: TranzakHttpException) {
             if (httpErr.statusCode == 401) {
-                val refreshedToken = requireFirebaseBearerToken(forceRefresh = true)
+                val refreshedToken = requireSupabaseBearerToken(forceRefresh = true)
                 executeJsonRequest(buildRequest(refreshedToken))
             } else {
                 throw httpErr
@@ -187,6 +189,7 @@ class TranzakPaymentClient(
             val responseJson = executeAuthenticatedJsonRequest { idToken ->
                 Request.Builder()
                     .url("$cleanBase/api/tranzak/payments")
+                    .addHeader("apikey", BuildConfig.SUPABASE_ANON_KEY)
                     .addHeader("Authorization", "Bearer $idToken")
                     .addHeader("Content-Type", "application/json")
                     .post(bodyString.toRequestBody(jsonMediaType))
@@ -208,15 +211,16 @@ class TranzakPaymentClient(
             val cleanBase = requireBackendBaseUrl()
             val responseJson = executeAuthenticatedJsonRequest { idToken ->
                 val builder = Request.Builder()
+                    .addHeader("apikey", BuildConfig.SUPABASE_ANON_KEY)
                     .addHeader("Authorization", "Bearer $idToken")
                 if (forceProviderVerify) {
                     builder
-                        .url("$cleanBase/api/tranzak/payments/$transactionId/verify")
+                        .url("$cleanBase/api/tranzak/payments/${Uri.encode(transactionId)}/verify")
                         .post("{}".toRequestBody(jsonMediaType))
                         .build()
                 } else {
                     builder
-                        .url("$cleanBase/api/tranzak/payments/$transactionId")
+                        .url("$cleanBase/api/tranzak/payments/${Uri.encode(transactionId)}")
                         .get()
                         .build()
                 }
@@ -235,6 +239,7 @@ class TranzakPaymentClient(
             val responseJson = executeAuthenticatedJsonRequest { idToken ->
                 Request.Builder()
                     .url("$cleanBase/api/tranzak/payments")
+                    .addHeader("apikey", BuildConfig.SUPABASE_ANON_KEY)
                     .addHeader("Authorization", "Bearer $idToken")
                     .get()
                     .build()
