@@ -129,16 +129,7 @@ fun HomeScreen(
         }
     }
 
-    val filteredTransactions = remember(transactions, activityFilter) {
-        when (activityFilter) {
-            "Dépôts" -> transactions.filter { it.type == TransactionType.DEPOSIT }
-            "Retraits" -> transactions.filter { it.type == TransactionType.WITHDRAWAL }
-            "Transferts" -> transactions.filter {
-                it.type == TransactionType.TRANSFER_SENT || it.type == TransactionType.TRANSFER_RECEIVED
-            }
-            else -> transactions
-        }
-    }
+    val filteredTransactions = transactions
 
     BoxWithConstraints(
         modifier = modifier
@@ -154,7 +145,7 @@ fun HomeScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 720.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+            verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
             // 1. Hero Violet-Blue Wallet Card (Header + Balance + Currencies + 4 Primary Actions)
             item {
@@ -243,7 +234,8 @@ fun HomeScreen(
                                 style = MaterialTheme.typography.titleMedium.copy(
                                     fontWeight = FontWeight.Bold,
                                     color = TextPrimary,
-                                    fontSize = 16.sp
+                                    fontSize = 18.sp,
+                                    letterSpacing = (-0.2).sp
                                 )
                             )
 
@@ -260,47 +252,13 @@ fun HomeScreen(
                             ) {
                                 Text(
                                     text = "Voir tout",
-                                    color = HeroVioletTop.copy(alpha = 0.95f),
+                                    color = NeonCyan,
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = 13.sp
                                 )
                             }
                         }
 
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            listOf("Tout", "Dépôts", "Retraits", "Transferts").forEach { filter ->
-                                val isSelected = activityFilter == filter || (filter == "Tout" && activityFilter == "All")
-                                FilterChip(
-                                    selected = isSelected,
-                                    onClick = { viewModel.setActivityFilter(filter) },
-                                    label = {
-                                        Text(
-                                            text = if (filter == "Transferts") "Transferts P2P" else filter,
-                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                                            )
-                                        )
-                                    },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = HeroElectricBlue.copy(alpha = 0.24f),
-                                        selectedLabelColor = Color.White,
-                                        containerColor = ObsidianSurface,
-                                        labelColor = TextSecondary
-                                    ),
-                                    border = FilterChipDefaults.filterChipBorder(
-                                        enabled = true,
-                                        selected = isSelected,
-                                        borderColor = if (isSelected) HeroElectricBlue.copy(alpha = 0.7f) else ObsidianGlassBorder
-                                    ),
-                                    shape = RoundedCornerShape(12.dp)
-                                )
-                            }
-                        }
                     }
                 }
             }
@@ -308,9 +266,8 @@ fun HomeScreen(
             if (filteredTransactions.isEmpty()) {
                 item {
                     Surface(
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(22.dp),
                         color = ObsidianSurface,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, ObsidianGlassBorder),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = horizontalPad)
@@ -330,13 +287,18 @@ fun HomeScreen(
                     }
                 }
             } else {
-                items(filteredTransactions.take(10), key = { it.id }) { tx ->
-                    Box(modifier = Modifier.padding(horizontal = horizontalPad)) {
-                        HomeTransactionRow(
-                            tx = tx,
-                            fallbackUserName = userProfile.displayName.ifBlank { "Utilisateur ONE" },
-                            onClick = { selectedTxForDetail = tx }
-                        )
+                item {
+                    Column(
+                        modifier = Modifier.padding(horizontal = horizontalPad),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        filteredTransactions.take(6).forEach { tx ->
+                            HomeTransactionRow(
+                                tx = tx,
+                                fallbackUserName = userProfile.displayName.ifBlank { "Utilisateur ONE" },
+                                onClick = { selectedTxForDetail = tx }
+                            )
+                        }
                     }
                 }
             }

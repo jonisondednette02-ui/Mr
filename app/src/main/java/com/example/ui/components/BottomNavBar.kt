@@ -57,12 +57,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.AppScreen
-import com.example.ui.theme.ElectricBlueBright
-import com.example.ui.theme.ElectricBlueCore
-import com.example.ui.theme.ElectricBlueHighlight
+import androidx.compose.material.icons.outlined.QrCodeScanner
 import com.example.ui.theme.HeroElectricBlue
+import com.example.ui.theme.HeroVioletTop
+import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.ObsidianBlack
+import com.example.ui.theme.ObsidianSurface
 import com.example.ui.theme.TextMuted
+import com.example.ui.theme.TextPrimary
 
 sealed class NavItem(
     val screen: AppScreen,
@@ -72,7 +74,7 @@ sealed class NavItem(
     val tag: String
 ) {
     object Home : NavItem(AppScreen.HOME, "Accueil", Icons.Filled.Home, Icons.Outlined.Home, "nav_home")
-    object GiftCard : NavItem(AppScreen.GIFT_CARDS, "Carte cadeau", Icons.Filled.CardGiftcard, Icons.Outlined.CardGiftcard, "nav_gift_card")
+    object GiftCard : NavItem(AppScreen.GIFT_CARDS, "Cadeaux", Icons.Filled.CardGiftcard, Icons.Outlined.CardGiftcard, "nav_gift_card")
     object Activity : NavItem(AppScreen.ACTIVITY, "Transactions", Icons.Filled.History, Icons.Outlined.History, "nav_activity")
     object Profile : NavItem(AppScreen.PROFILE, "Profil", Icons.Filled.Person, Icons.Outlined.Person, "nav_profile")
 }
@@ -83,22 +85,16 @@ fun CryptoBottomNavBar(
     onNavigate: (AppScreen) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val reducedMotion = rememberPrefersReducedMotion()
-    val items = listOf(
-        NavItem.Home,
-        NavItem.GiftCard,
-        NavItem.Activity,
-        NavItem.Profile
-    )
-
-    val barShape = RoundedCornerShape(28.dp)
+    val leftItems = listOf(NavItem.Home, NavItem.Activity)
+    val rightItems = listOf(NavItem.GiftCard, NavItem.Profile)
+    val barShape = RoundedCornerShape(30.dp)
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(Color.Transparent, ObsidianBlack.copy(alpha = 0.88f), ObsidianBlack)
+                    colors = listOf(Color.Transparent, ObsidianBlack.copy(alpha = 0.92f), ObsidianBlack)
                 )
             )
             .navigationBarsPadding()
@@ -109,156 +105,131 @@ fun CryptoBottomNavBar(
             modifier = Modifier
                 .widthIn(max = 560.dp)
                 .fillMaxWidth()
-                .shadow(
-                    elevation = 20.dp,
-                    shape = barShape,
-                    ambientColor = Color(0x99000000),
-                    spotColor = HeroElectricBlue.copy(alpha = 0.35f)
-                )
-                .border(
-                    width = 1.dp,
-                    brush = Brush.verticalGradient(
-                        colors = listOf(Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0.04f))
-                    ),
-                    shape = barShape
-                ),
-            color = Color(0xEC0C0E16),
+                .shadow(elevation = 16.dp, shape = barShape, ambientColor = Color.Black, spotColor = Color.Black),
+            color = ObsidianSurface,
             shape = barShape
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(66.dp)
-                    .padding(horizontal = 8.dp),
-                horizontalArrangement = Arrangement.SpaceAround,
+                    .height(70.dp)
+                    .padding(horizontal = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                items.forEach { item ->
-                    val isSelected = when (item.screen) {
-                        AppScreen.HOME -> currentScreen in listOf(
-                            AppScreen.HOME,
-                            AppScreen.WALLET,
-                            AppScreen.SEND,
-                            AppScreen.RECEIVE,
-                            AppScreen.NOTIFICATIONS,
-                            AppScreen.DEPOSIT,
-                            AppScreen.WITHDRAW,
-                            AppScreen.TRANSFER,
-                            AppScreen.QR_PAY,
-                            AppScreen.VIRTUAL_CARD,
-                            AppScreen.CRYPTO_WALLET
-                        )
-                        AppScreen.GIFT_CARDS -> currentScreen == AppScreen.GIFT_CARDS
-                        AppScreen.ACTIVITY -> currentScreen == AppScreen.ACTIVITY
-                        AppScreen.PROFILE -> currentScreen in listOf(
-                            AppScreen.PROFILE,
-                            AppScreen.ADMIN_DASHBOARD,
-                            AppScreen.REFERRAL_CASHBACK
-                        )
-                        else -> currentScreen == item.screen
-                    }
-
-                    val interactionSource = remember { MutableInteractionSource() }
-                    val isPressed by interactionSource.collectIsPressedAsState()
-                    val isHovered by interactionSource.collectIsHoveredAsState()
-
-                    val tint by animateColorAsState(
-                        targetValue = when {
-                            isSelected -> Color.White
-                            isHovered -> Color.White.copy(alpha = 0.85f)
-                            else -> TextMuted
-                        },
-                        animationSpec = if (reducedMotion) tween(0) else tween(180),
-                        label = "nav_tint"
+                leftItems.forEach { item ->
+                    BottomNavEntry(item, isNavItemSelected(item, currentScreen), onNavigate, Modifier.weight(1f))
+                }
+                Box(
+                    modifier = Modifier.weight(1f),
+                    contentAlignment = Alignment.Center
+                ) {
+                    val scanSource = remember { MutableInteractionSource() }
+                    val scanPressed by scanSource.collectIsPressedAsState()
+                    val scanScale by animateFloatAsState(
+                        targetValue = if (scanPressed) 0.92f else 1f,
+                        animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium),
+                        label = "scan_scale"
                     )
-                    val itemScale by animateFloatAsState(
-                        targetValue = when {
-                            reducedMotion -> 1f
-                            isPressed -> 0.93f
-                            isSelected -> 1.03f
-                            isHovered -> 1.02f
-                            else -> 1f
-                        },
-                        animationSpec = if (reducedMotion) tween(0) else spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium),
-                        label = "nav_scale"
-                    )
-
-                    Column(
+                    Box(
                         modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
+                            .size(54.dp)
                             .graphicsLayer {
-                                scaleX = itemScale
-                                scaleY = itemScale
+                                scaleX = scanScale
+                                scaleY = scanScale
                             }
-                            .clip(RoundedCornerShape(20.dp))
-                            .then(
-                                if (isSelected) {
-                                    Modifier
-                                        .background(
-                                            Brush.verticalGradient(
-                                                listOf(
-                                                    ElectricBlueCore.copy(alpha = 0.28f),
-                                                    HeroElectricBlue.copy(alpha = 0.14f)
-                                                )
-                                            )
-                                        )
-                                        .border(
-                                            width = 1.dp,
-                                            brush = Brush.linearGradient(
-                                                listOf(
-                                                    ElectricBlueHighlight.copy(alpha = 0.50f),
-                                                    Color.White.copy(alpha = 0.12f)
-                                                )
-                                            ),
-                                            shape = RoundedCornerShape(20.dp)
-                                        )
-                                } else {
-                                    Modifier
-                                }
+                            .clip(CircleShape)
+                            .background(
+                                Brush.linearGradient(listOf(HeroVioletTop, HeroElectricBlue))
                             )
-                            .hoverable(interactionSource = interactionSource)
                             .clickable(
-                                interactionSource = interactionSource,
-                                indication = ripple(bounded = true, color = ElectricBlueBright),
-                                role = Role.Tab,
-                                onClick = { onNavigate(item.screen) }
+                                interactionSource = scanSource,
+                                indication = ripple(bounded = true, color = Color.White),
+                                role = Role.Button,
+                                onClick = { onNavigate(AppScreen.QR_PAY) }
                             )
-                            .testTag(item.tag)
-                            .padding(horizontal = 6.dp, vertical = 6.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
+                            .testTag("nav_scan_pay"),
+                        contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = if (isSelected) item.selectedIcon else item.unselectedIcon,
-                            contentDescription = item.title,
-                            tint = if (isSelected) ElectricBlueHighlight else tint,
-                            modifier = Modifier.size(20.dp)
+                            imageVector = Icons.Outlined.QrCodeScanner,
+                            contentDescription = "Scanner pour payer",
+                            tint = Color.White,
+                            modifier = Modifier.size(24.dp)
                         )
-                        Text(
-                            text = item.title,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 10.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = tint
-                            )
-                        )
-                        if (isSelected) {
-                            Box(
-                                modifier = Modifier
-                                    .padding(top = 2.dp)
-                                    .size(width = 16.dp, height = 3.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        Brush.horizontalGradient(listOf(ElectricBlueCore, ElectricBlueHighlight))
-                                    )
-                            )
-                        }
                     }
+                }
+                rightItems.forEach { item ->
+                    BottomNavEntry(item, isNavItemSelected(item, currentScreen), onNavigate, Modifier.weight(1f))
                 }
             }
         }
+    }
+}
+
+private fun isNavItemSelected(item: NavItem, currentScreen: AppScreen): Boolean = when (item.screen) {
+    AppScreen.HOME -> currentScreen in listOf(
+        AppScreen.HOME,
+        AppScreen.WALLET,
+        AppScreen.SEND,
+        AppScreen.RECEIVE,
+        AppScreen.NOTIFICATIONS,
+        AppScreen.DEPOSIT,
+        AppScreen.WITHDRAW,
+        AppScreen.TRANSFER,
+        AppScreen.VIRTUAL_CARD,
+        AppScreen.CRYPTO_WALLET
+    )
+    AppScreen.PROFILE -> currentScreen in listOf(
+        AppScreen.PROFILE,
+        AppScreen.ADMIN_DASHBOARD,
+        AppScreen.REFERRAL_CASHBACK
+    )
+    else -> currentScreen == item.screen
+}
+
+@Composable
+private fun BottomNavEntry(
+    item: NavItem,
+    isSelected: Boolean,
+    onNavigate: (AppScreen) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val reducedMotion = rememberPrefersReducedMotion()
+    val tint by animateColorAsState(
+        targetValue = if (isSelected) TextPrimary else TextMuted,
+        animationSpec = if (reducedMotion) tween(0) else tween(180),
+        label = "nav_tint"
+    )
+    Column(
+        modifier = modifier
+            .heightIn(min = 52.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .clickable(
+                indication = ripple(bounded = true, color = Color.White.copy(alpha = 0.12f)),
+                interactionSource = remember { MutableInteractionSource() },
+                role = Role.Tab,
+                onClick = { onNavigate(item.screen) }
+            )
+            .testTag(item.tag)
+            .padding(vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
+    ) {
+        Icon(
+            imageVector = if (isSelected) item.selectedIcon else item.unselectedIcon,
+            contentDescription = item.title,
+            tint = if (isSelected) NeonCyan else tint,
+            modifier = Modifier.size(22.dp)
+        )
+        Text(
+            text = item.title,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 10.5.sp,
+                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                color = tint
+            )
+        )
     }
 }

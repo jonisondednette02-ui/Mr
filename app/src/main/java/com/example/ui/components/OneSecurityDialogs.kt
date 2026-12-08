@@ -125,10 +125,10 @@ fun UserAvatarBadge(
             .clip(CircleShape)
             .background(
                 Brush.linearGradient(
-                    listOf(Color(0xFF0E294B), Color(0xFF1A3A6E))
+                    listOf(Color(0xFF2A2140), Color(0xFF3A2C63))
                 )
             )
-            .border(1.2.dp, NeonCyan.copy(alpha = 0.55f), CircleShape),
+            .border(1.dp, Color.White.copy(alpha = 0.10f), CircleShape),
         contentAlignment = Alignment.Center
     ) {
         when {

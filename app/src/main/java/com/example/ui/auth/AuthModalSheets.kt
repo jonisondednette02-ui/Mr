@@ -138,7 +138,6 @@ fun AuthFormBottomSheet(
     var selectedDialCode by remember { mutableStateOf(SUPPORTED_DIAL_CODES.first()) }
     var dialDropdownExpanded by remember { mutableStateOf(false) }
     var phoneLocal by remember { mutableStateOf("") }
-    var preferredCurrency by remember { mutableStateOf(OneCurrency.HTG) }
     var referralCode by remember(initialReferralCode) { mutableStateOf(initialReferralCode) }
     var acceptedTerms by remember { mutableStateOf(false) }
     var showTermsDialog by remember { mutableStateOf(false) }
@@ -216,7 +215,7 @@ fun AuthFormBottomSheet(
     ModalBottomSheet(
         onDismissRequest = { if (!isLoading) onDismiss() },
         sheetState = sheetState,
-        containerColor = Color(0xFF080E1E),
+        containerColor = Color(0xFF0F0F13),
         contentColor = TextPrimary,
         dragHandle = null,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
@@ -228,8 +227,8 @@ fun AuthFormBottomSheet(
                     Brush.verticalGradient(
                         listOf(
                             Color(0xFF0D1730),
-                            Color(0xFF080E1E),
-                            Color(0xFF050812)
+                            Color(0xFF0F0F13),
+                            Color(0xFF0B0B0E)
                         )
                     )
                 )
@@ -601,36 +600,6 @@ fun AuthFormBottomSheet(
                             )
                         }
 
-                        // Devise principale
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("Devise principale", color = TextSecondary, fontSize = 12.sp)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                listOf(OneCurrency.HTG, OneCurrency.USD).forEach { curr ->
-                                    val selected = preferredCurrency == curr
-                                    Surface(
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = if (selected) Color(0xFF0B4DFF).copy(alpha = 0.24f) else SurfaceElevated,
-                                        border = BorderStroke(1.dp, if (selected) NeonCyan else BorderDark),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .heightIn(min = 48.dp)
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .clickable(enabled = !isLoading) { preferredCurrency = curr }
-                                            .testTag("signup_currency_${curr.code.lowercase()}")
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(10.dp)) {
-                                            Text(
-                                                text = "${curr.code} (${curr.symbol})",
-                                                color = if (selected) NeonCyan else TextPrimary,
-                                                fontWeight = FontWeight.Bold,
-                                                fontSize = 13.sp
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
                         // Code de parrainage (optionnel)
                         Column {
                             OutlinedTextField(
@@ -661,7 +630,7 @@ fun AuthFormBottomSheet(
                         // Info sécurité Google OAuth 2.0
                         Surface(
                             shape = RoundedCornerShape(14.dp),
-                            color = Color(0xCC11192E),
+                            color = Color(0xCC18181D),
                             border = BorderStroke(1.dp, NeonCyan.copy(alpha = 0.24f)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -771,7 +740,7 @@ fun AuthFormBottomSheet(
                                         fullName = validation.fullName,
                                         email = validation.cleanEmail,
                                         phoneNumber = validation.formattedPhone,
-                                        preferredCurrency = preferredCurrency,
+                                        preferredCurrency = OneCurrency.HTG,
                                         referralCode = validation.cleanReferralCode,
                                         acceptedTerms = true
                                     ),
@@ -785,7 +754,7 @@ fun AuthFormBottomSheet(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(54.dp)
-                                .shadow(14.dp, RoundedCornerShape(28.dp), spotColor = Color(0xFF0B4DFF).copy(alpha = 0.55f))
+                                .shadow(14.dp, RoundedCornerShape(28.dp), spotColor = Color(0xFF7B5BF2).copy(alpha = 0.55f))
                                 .testTag("signup_submit_button")
                         ) {
                             Box(
@@ -794,7 +763,7 @@ fun AuthFormBottomSheet(
                                     .height(54.dp)
                                     .background(
                                         Brush.horizontalGradient(
-                                            listOf(Color(0xFF0B4DFF), Color(0xFF1D6FFF), ElectricViolet)
+                                            listOf(Color(0xFF7B5BF2), Color(0xFF8F6BFF), ElectricViolet)
                                         )
                                     ),
                                 contentAlignment = Alignment.Center
@@ -916,7 +885,7 @@ fun AuthFormBottomSheet(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(54.dp)
-                                .shadow(14.dp, RoundedCornerShape(28.dp), spotColor = Color(0xFF0B4DFF).copy(alpha = 0.55f))
+                                .shadow(14.dp, RoundedCornerShape(28.dp), spotColor = Color(0xFF7B5BF2).copy(alpha = 0.55f))
                                 .testTag("signin_submit_button")
                         ) {
                             Box(
@@ -925,7 +894,7 @@ fun AuthFormBottomSheet(
                                     .height(54.dp)
                                     .background(
                                         Brush.horizontalGradient(
-                                            listOf(Color(0xFF0B4DFF), Color(0xFF1D6FFF), ElectricViolet)
+                                            listOf(Color(0xFF7B5BF2), Color(0xFF8F6BFF), ElectricViolet)
                                         )
                                     ),
                                 contentAlignment = Alignment.Center

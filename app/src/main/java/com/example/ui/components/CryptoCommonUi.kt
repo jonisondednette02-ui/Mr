@@ -210,7 +210,7 @@ fun AssetIconBadge(
         }
     } else {
         val (bgGradient, iconColor, label) = Triple(
-            listOf(NeonCyan, Color(0xFF2563EB)),
+            listOf(NeonCyan, Color(0xFF6A3BF0)),
             Color.White,
             cleanSymbol.take(3)
         )
@@ -356,7 +356,7 @@ fun QrCodeCanvas(
 
                     if (isFilled) {
                         drawRect(
-                            color = Color(0xFF0B0E17),
+                            color = Color(0xFF131317),
                             topLeft = Offset(c * cellWidth, r * cellHeight),
                             size = Size(cellWidth * 0.92f, cellHeight * 0.92f)
                         )

@@ -101,7 +101,7 @@ fun AdminDashboardScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFF0B0E17))
+            .background(Color(0xFF131317))
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
@@ -198,7 +198,7 @@ fun AdminDashboardScreen(
                             Button(
                                 onClick = { oneViewModel.runNonDestructiveFinancialAudit() },
                                 enabled = !isBusy,
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB)),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6A3BF0)),
                                 shape = RoundedCornerShape(10.dp),
                                 modifier = Modifier
                                     .height(48.dp)

@@ -136,14 +136,14 @@ fun ReferenceFintechAtmosphereCanvas(modifier: Modifier = Modifier) {
         val w = size.width
         val h = size.height
 
-        drawRect(color = Color(0xFF02040A))
+        drawRect(color = Color(0xFF08080A))
 
         // Top-left luminous cyan radial spotlight (matching reference screenshot)
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(
                     Color(0xFF00D8FF).copy(alpha = 0.30f * glowPulse),
-                    Color(0xFF0B4DFF).copy(alpha = 0.16f),
+                    Color(0xFF7B5BF2).copy(alpha = 0.16f),
                     Color.Transparent
                 ),
                 center = Offset(w * 0.20f, h * 0.17f),
@@ -155,7 +155,7 @@ fun ReferenceFintechAtmosphereCanvas(modifier: Modifier = Modifier) {
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    Color(0xFF8B1EFF).copy(alpha = 0.28f * glowPulse),
+                    Color(0xFF8F6BFF).copy(alpha = 0.28f * glowPulse),
                     Color(0xFF4F2BFF).copy(alpha = 0.12f),
                     Color.Transparent
                 ),
@@ -168,7 +168,7 @@ fun ReferenceFintechAtmosphereCanvas(modifier: Modifier = Modifier) {
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    Color(0xFF0B4DFF).copy(alpha = 0.18f),
+                    Color(0xFF7B5BF2).copy(alpha = 0.18f),
                     Color.Transparent
                 ),
                 center = Offset(w * 0.50f, h * 0.28f),
@@ -305,9 +305,9 @@ fun OnboardingHeroSphereStage(modifier: Modifier = Modifier) {
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        Color(0xFF00E5FF).copy(alpha = 0.24f * glowPulse),
-                        Color(0xFF0B4DFF).copy(alpha = 0.18f),
-                        Color(0xFF8B1EFF).copy(alpha = 0.14f * glowPulse),
+                        Color(0xFFA98BFF).copy(alpha = 0.24f * glowPulse),
+                        Color(0xFF7B5BF2).copy(alpha = 0.18f),
+                        Color(0xFF8F6BFF).copy(alpha = 0.14f * glowPulse),
                         Color.Transparent
                     ),
                     center = Offset(cx, cy),
@@ -319,8 +319,8 @@ fun OnboardingHeroSphereStage(modifier: Modifier = Modifier) {
             drawOval(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        Color(0xFF00E5FF).copy(alpha = 0.26f),
-                        Color(0xFF0B4DFF).copy(alpha = 0.14f),
+                        Color(0xFFA98BFF).copy(alpha = 0.26f),
+                        Color(0xFF7B5BF2).copy(alpha = 0.14f),
                         Color.Transparent
                     ),
                     center = Offset(cx, size.height * 0.90f),
@@ -519,7 +519,7 @@ fun OnboardingSecurityWalletStage(modifier: Modifier = Modifier) {
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        Color(0xFF0B4DFF).copy(alpha = 0.28f),
+                        Color(0xFF7B5BF2).copy(alpha = 0.28f),
                         ElectricCyan.copy(alpha = 0.16f),
                         Color.Transparent
                     )
@@ -528,7 +528,7 @@ fun OnboardingSecurityWalletStage(modifier: Modifier = Modifier) {
             )
             drawCircle(
                 brush = Brush.sweepGradient(
-                    listOf(NeonCyan, ElectricViolet, Color(0xFF0B4DFF), NeonCyan)
+                    listOf(NeonCyan, ElectricViolet, Color(0xFF7B5BF2), NeonCyan)
                 ),
                 radius = size.minDimension * 0.38f,
                 style = Stroke(width = 2.dp.toPx()),
@@ -539,10 +539,10 @@ fun OnboardingSecurityWalletStage(modifier: Modifier = Modifier) {
         Surface(
             shape = RoundedCornerShape(30.dp),
             color = Color(0xD90E172A),
-            border = BorderStroke(1.5.dp, Brush.linearGradient(listOf(NeonCyan, Color(0xFF0B4DFF)))),
+            border = BorderStroke(1.5.dp, Brush.linearGradient(listOf(NeonCyan, Color(0xFF7B5BF2)))),
             modifier = Modifier
                 .size(116.dp)
-                .shadow(22.dp, RoundedCornerShape(30.dp), spotColor = Color(0xFF0B4DFF))
+                .shadow(22.dp, RoundedCornerShape(30.dp), spotColor = Color(0xFF7B5BF2))
         ) {
             Column(
                 modifier = Modifier.fillMaxSize(),
@@ -612,7 +612,7 @@ private fun PaymentGlassBadge(
                 shape = RoundedCornerShape(18.dp)
             ),
         shape = RoundedCornerShape(18.dp),
-        color = Color(0xCC11192E)
+        color = Color(0xCC18181D)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),

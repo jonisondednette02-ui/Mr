@@ -179,29 +179,7 @@ fun HomeHeroWalletCard(
     onWithdrawClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val reducedMotion = rememberPrefersReducedMotion()
-    val shimmerOffset = if (reducedMotion) {
-        0.35f
-    } else {
-        val infiniteTransition = rememberInfiniteTransition(label = "hero_sheen")
-        val value by infiniteTransition.animateFloat(
-            initialValue = -0.35f,
-            targetValue = 1.35f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 5600, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart
-            ),
-            label = "hero_sheen_offset"
-        )
-        value
-    }
-
-    val heroShape = if (isWideScreen) {
-        RoundedCornerShape(32.dp)
-    } else {
-        RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp)
-    }
-
+    val sidePad = if (isCompactWidth) 14.dp else 20.dp
     val firstName = remember(userProfile.firstName, userProfile.displayName) {
         userProfile.firstName.trim()
             .ifBlank {
@@ -213,425 +191,298 @@ fun HomeHeroWalletCard(
             .ifBlank { "Membre" }
     }
 
-    Surface(
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .then(if (isWideScreen) Modifier.padding(top = 12.dp, start = 16.dp, end = 16.dp) else Modifier)
-            .shadow(
-                elevation = 22.dp,
-                shape = heroShape,
-                ambientColor = HeroVioletTop.copy(alpha = 0.35f),
-                spotColor = HeroElectricBlue.copy(alpha = 0.45f)
-            )
-            .border(
-                width = 1.dp,
-                brush = Brush.verticalGradient(
-                    listOf(Color.White.copy(alpha = 0.24f), Color.White.copy(alpha = 0.08f))
-                ),
-                shape = heroShape
-            )
-            .testTag("total_balance_card"),
-        shape = heroShape,
-        color = Color.Transparent
+            .statusBarsPadding()
+            .padding(horizontal = sidePad)
+            .padding(top = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        // Header: avatar + greeting, notification button
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(24.dp))
+                    .clickable(role = Role.Button, onClick = onOpenProfile)
+                    .padding(end = 8.dp, top = 2.dp, bottom = 2.dp)
+            ) {
+                UserAvatarBadge(
+                    photoUrl = userProfile.photoUrl,
+                    displayName = userProfile.displayName.ifBlank { firstName },
+                    size = 44.dp
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Column {
+                    Text(
+                        text = "Bon retour",
+                        color = TextMuted,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Text(
+                        text = firstName,
+                        color = TextPrimary,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .size(46.dp)
+                    .clip(CircleShape)
+                    .background(ObsidianCard)
+                    .clickable(role = Role.Button, onClick = onOpenNotifications)
+                    .testTag("home_notifications_bell"),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Notifications,
+                    contentDescription = "Notifications",
+                    tint = TextPrimary,
+                    modifier = Modifier.size(21.dp)
+                )
+                if (unreadNotifs > 0) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(top = 11.dp, end = 12.dp)
+                            .size(9.dp)
+                            .clip(CircleShape)
+                            .background(CryptoRed)
+                            .border(1.5.dp, ObsidianCard, CircleShape)
+                    )
+                }
+            }
+        }
+
+        // Balance card: one calm violet gradient, no glow, no animation
+        val cardShape = RoundedCornerShape(28.dp)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .clip(cardShape)
                 .background(
                     Brush.linearGradient(
-                        colors = listOf(
-                            HeroVioletTop,
-                            HeroIndigoMid,
-                            HeroElectricBlue,
-                            HeroNavyBottom
-                        ),
+                        colors = listOf(HeroVioletTop, HeroIndigoMid, HeroNavyBottom),
                         start = Offset(0f, 0f),
-                        end = Offset(900f, 1100f)
+                        end = Offset(1100f, 900f)
                     )
                 )
                 .drawWithContent {
+                    // soft light falling on the top-right corner
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(Color.White.copy(alpha = 0.16f), Color.Transparent),
+                            center = Offset(size.width * 0.95f, 0f),
+                            radius = size.width * 0.75f
+                        ),
+                        radius = size.width * 0.75f,
+                        center = Offset(size.width * 0.95f, 0f)
+                    )
                     drawContent()
-                    // Subtle reflective diagonal sheen across the violet-blue hero card
-                    val w = size.width
-                    val h = size.height
-                    val startX = w * shimmerOffset
-                    drawRect(
-                        brush = Brush.linearGradient(
-                            colors = listOf(
-                                Color.Transparent,
-                                Color.White.copy(alpha = 0.07f),
-                                Color.Transparent
-                            ),
-                            start = Offset(startX - w * 0.25f, 0f),
-                            end = Offset(startX + w * 0.25f, h)
-                        )
-                    )
                 }
-                .then(if (!isWideScreen) Modifier.statusBarsPadding() else Modifier)
-                .padding(
-                    horizontal = if (isCompactWidth) 14.dp else 20.dp,
-                    vertical = if (isCompactWidth) 14.dp else 18.dp
-                )
+                .testTag("total_balance_card")
         ) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                // 1. Header : Real Profile Avatar + ONE WALLET Logo + Greeting + Notification Bell
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 22.dp, end = 14.dp, top = 18.dp, bottom = 20.dp)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(26.dp))
-                            .clickable(
-                                role = Role.Button,
-                                onClick = onOpenProfile
-                            )
-                            .padding(end = 8.dp)
-                    ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "Solde total",
+                            color = Color.White.copy(alpha = 0.78f),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium
+                        )
                         Box(
                             modifier = Modifier
-                                .size(48.dp)
+                                .size(40.dp)
                                 .clip(CircleShape)
-                                .border(1.5.dp, Color.White.copy(alpha = 0.52f), CircleShape)
-                                .padding(2.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            UserAvatarBadge(
-                                photoUrl = userProfile.photoUrl,
-                                displayName = userProfile.displayName.ifBlank { firstName },
-                                size = 44.dp
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.width(10.dp))
-
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(18.dp)
-                                        .clip(CircleShape)
-                                        .background(Color.White.copy(alpha = 0.20f))
-                                        .border(0.8.dp, Color.White.copy(alpha = 0.35f), CircleShape),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Image(
-                                        painter = painterResource(id = R.drawable.one_official_logo),
-                                        contentDescription = "Logo ONE WALLET",
-                                        contentScale = ContentScale.Fit,
-                                        modifier = Modifier
-                                            .size(13.dp)
-                                            .clip(CircleShape)
-                                    )
-                                }
-                                Text(
-                                    text = "ONE WALLET",
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        color = Color.White.copy(alpha = 0.88f),
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 10.sp,
-                                        letterSpacing = 0.8.sp
-                                    ),
-                                    maxLines = 1
-                                )
-                            }
-                            Text(
-                                text = "Bonjour, $firstName",
-                                style = MaterialTheme.typography.titleLarge.copy(
-                                    color = Color.White,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = if (isCompactWidth) 16.sp else 18.sp
-                                ),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-
-                    // Translucent glass Notification Button
-                    Box(
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.16f))
-                            .border(1.dp, Color.White.copy(alpha = 0.26f), CircleShape)
-                            .clickable(
-                                role = Role.Button,
-                                onClick = onOpenNotifications
-                            )
-                            .testTag("home_notifications_bell"),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Notifications,
-                            contentDescription = "Notifications",
-                            tint = Color.White,
-                            modifier = Modifier.size(21.dp)
-                        )
-                        if (unreadNotifs > 0) {
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .padding(top = 7.dp, end = 7.dp)
-                                    .size(if (unreadNotifs > 9) 18.dp else 16.dp)
-                                    .clip(CircleShape)
-                                    .background(CryptoRed)
-                                    .border(1.5.dp, HeroIndigoMid, CircleShape),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = if (unreadNotifs > 9) "9+" else unreadNotifs.toString(),
-                                    color = Color.White,
-                                    fontSize = 8.5.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // 2. Balance Header + Show/Hide Toggle + Change Pill
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    Text(
-                        text = "Solde global estimé",
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            color = Color.White.copy(alpha = 0.84f),
-                            fontWeight = FontWeight.Medium,
-                            fontSize = 12.5.sp
-                        )
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Box(
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(CircleShape)
-                            .clickable(
-                                role = Role.Button,
-                                onClick = onToggleBalanceVisibility
-                            )
-                            .testTag("home_toggle_balance_visibility"),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(28.dp)
-                                .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.16f))
-                                .border(0.8.dp, Color.White.copy(alpha = 0.28f), CircleShape),
+                                .clickable(role = Role.Button, onClick = onToggleBalanceVisibility)
+                                .testTag("home_toggle_balance_visibility"),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = if (isBalanceHidden) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
                                 contentDescription = if (isBalanceHidden) "Afficher le solde" else "Masquer le solde",
-                                tint = Color.White,
-                                modifier = Modifier.size(15.dp)
+                                tint = Color.White.copy(alpha = 0.78f),
+                                modifier = Modifier.size(17.dp)
                             )
                         }
-                    }
-
-                    if (totalCryptoBalance > 0.0 && !isBalanceHidden) {
-                        val isNeg = portfolioChange24h.startsWith("-")
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = if (isNeg) CryptoRed.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.18f),
-                            border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.28f))
-                        ) {
+                        Spacer(modifier = Modifier.weight(1f))
+                        if (totalCryptoBalance > 0.0 && !isBalanceHidden && portfolioChange24h.isNotBlank()) {
                             Text(
                                 text = portfolioChange24h,
                                 color = Color.White,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                maxLines = 1
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(Color.White.copy(alpha = 0.18f))
+                                    .padding(horizontal = 9.dp, vertical = 4.dp)
                             )
                         }
                     }
-                }
-
-                // Main USD Balance
-                Text(
-                    text = if (isBalanceHidden) "$ ••••••" else "$%,.2f".format(combinedBalanceUsd),
-                    style = MaterialTheme.typography.displayLarge.copy(
-                        fontWeight = FontWeight.ExtraBold,
-                        color = Color.White,
-                        fontSize = if (isCompactWidth) 31.sp else 36.sp,
-                        letterSpacing = (-0.8).sp
-                    ),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center
-                )
-
-                Spacer(modifier = Modifier.height(6.dp))
-
-                // Account Info Pill
-                val accountIdLabel = userProfile.oneId.ifBlank { "Compte ONE" }
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = Color.White.copy(alpha = 0.13f),
-                    border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.22f)),
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .clickable(role = Role.Button, onClick = onOpenWalletDetails)
-                        .testTag("home_account_info_pill")
-                ) {
                     Text(
-                        text = "$accountIdLabel  •  ${userProfile.vipLevel}  •  ${userProfile.kycStatus.label}",
-                        color = Color.White.copy(alpha = 0.92f),
-                        fontSize = 10.5.sp,
+                        text = if (isBalanceHidden) "$ • • • • • •" else "$%,.2f".format(combinedBalanceUsd),
+                        color = Color.White,
+                        fontSize = if (isCompactWidth) 34.sp else 40.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = (-1.2).sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = listOf(
+                            userProfile.oneId.ifBlank { "Compte ONE" },
+                            userProfile.kycStatus.label
+                        ).joinToString("  ·  "),
+                        color = Color.White.copy(alpha = 0.66f),
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(role = Role.Button, onClick = onOpenWalletDetails)
+                            .testTag("home_account_info_pill")
                     )
                 }
 
-                Spacer(modifier = Modifier.height(14.dp))
-
-                // 3. Multi-Currency Translucent Glass Panel (USD, HTG, USDT)
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = Color.White.copy(alpha = 0.14f),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
-                    modifier = Modifier.fillMaxWidth()
+                // Per-currency strip on a darker inset, like a card's bottom band
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp)
+                        .padding(bottom = 8.dp)
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(Color.Black.copy(alpha = 0.22f))
+                        .padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 10.dp, horizontal = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        currencySummaries.forEachIndexed { index, summary ->
-                            if (index > 0) {
-                                Box(
-                                    modifier = Modifier
-                                        .width(1.dp)
-                                        .height(34.dp)
-                                        .background(Color.White.copy(alpha = 0.20f))
+                    currencySummaries.forEachIndexed { index, summary ->
+                        if (index > 0) {
+                            Box(
+                                modifier = Modifier
+                                    .width(1.dp)
+                                    .height(30.dp)
+                                    .background(Color.White.copy(alpha = 0.12f))
+                            )
+                        }
+                        val amount = if (isBalanceHidden) {
+                            "••••"
+                        } else {
+                            when (summary.currency) {
+                                OneCurrency.USD -> "$%,.2f".format(summary.availableBalance)
+                                OneCurrency.HTG -> "%,.0f G".format(summary.availableBalance)
+                                OneCurrency.USDT -> "%,.2f ₮".format(summary.availableBalance)
+                            }
+                        }
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .clickable(role = Role.Button) { onOpenWalletForCurrency(summary.currency) }
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White.copy(alpha = 0.14f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = when (summary.currency) {
+                                        OneCurrency.USD -> "$"
+                                        OneCurrency.HTG -> "G"
+                                        OneCurrency.USDT -> "₮"
+                                    },
+                                    color = Color.White,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
                                 )
                             }
-                            val accent = when (summary.currency) {
-                                OneCurrency.USD -> NeonCyan
-                                OneCurrency.HTG -> ColorBnb
-                                OneCurrency.USDT -> CryptoGreen
-                            }
-                            val formattedAvail = if (isBalanceHidden) {
-                                "••••"
-                            } else {
-                                when (summary.currency) {
-                                    OneCurrency.USD -> "$%,.2f".format(summary.availableBalance)
-                                    OneCurrency.HTG -> "%,.0f G".format(summary.availableBalance)
-                                    OneCurrency.USDT -> "%,.2f ₮".format(summary.availableBalance)
-                                }
-                            }
-                            Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = 48.dp)
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .clickable(role = Role.Button) {
-                                        onOpenWalletForCurrency(summary.currency)
-                                    }
-                                    .padding(horizontal = 6.dp, vertical = 4.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(6.dp)
-                                            .clip(CircleShape)
-                                            .background(accent)
-                                    )
-                                    Text(
-                                        text = summary.currency.code,
-                                        color = Color.White.copy(alpha = 0.80f),
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontSize = 10.sp
-                                    )
-                                }
-                                Spacer(modifier = Modifier.height(2.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Column {
                                 Text(
-                                    text = formattedAvail,
-                                    color = Color.White,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = if (isCompactWidth) 11.5.sp else 12.5.sp,
+                                    text = if (summary.totalPendingOrLocked > 0.0) {
+                                        "${summary.currency.code} · en attente"
+                                    } else {
+                                        summary.currency.code
+                                    },
+                                    color = Color.White.copy(alpha = 0.66f),
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                                if (summary.totalPendingOrLocked > 0.0) {
-                                    Text(
-                                        text = "En attente",
-                                        color = Color(0xFFFDE68A),
-                                        fontSize = 9.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        maxLines = 1
-                                    )
-                                }
+                                Text(
+                                    text = amount,
+                                    color = Color.White,
+                                    fontSize = if (isCompactWidth) 12.5.sp else 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                         }
                     }
                 }
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                // 4. Four Integrated Glass Action Tiles (Transfert, Dépôt, Paiement QR, Retrait)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(if (isCompactWidth) 6.dp else 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    HeroGlassActionTile(
-                        icon = Icons.AutoMirrored.Outlined.Send,
-                        label = "Transfert",
-                        compact = isCompactWidth,
-                        onClick = onTransferClick,
-                        modifier = Modifier.weight(1f),
-                        testTag = "action_transfer"
-                    )
-                    HeroGlassActionTile(
-                        icon = Icons.Outlined.Add,
-                        label = "Dépôt",
-                        compact = isCompactWidth,
-                        onClick = onDepositClick,
-                        modifier = Modifier.weight(1f),
-                        testTag = "action_deposit"
-                    )
-                    HeroGlassActionTile(
-                        icon = Icons.Outlined.QrCodeScanner,
-                        label = "Paiement QR",
-                        compact = isCompactWidth,
-                        onClick = onQrPayClick,
-                        modifier = Modifier.weight(1f),
-                        testTag = "action_pay_qr"
-                    )
-                    HeroGlassActionTile(
-                        icon = Icons.Outlined.ArrowDownward,
-                        label = "Retrait",
-                        compact = isCompactWidth,
-                        onClick = onWithdrawClick,
-                        modifier = Modifier.weight(1f),
-                        testTag = "action_withdraw"
-                    )
-                }
             }
+        }
+
+        // Quick actions: four quiet graphite tiles under the card
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(if (isCompactWidth) 8.dp else 10.dp)
+        ) {
+            HeroGlassActionTile(
+                icon = Icons.Outlined.Add,
+                label = "Dépôt",
+                compact = isCompactWidth,
+                onClick = onDepositClick,
+                modifier = Modifier.weight(1f),
+                testTag = "action_deposit"
+            )
+            HeroGlassActionTile(
+                icon = Icons.Outlined.ArrowOutward,
+                label = "Envoyer",
+                compact = isCompactWidth,
+                onClick = onTransferClick,
+                modifier = Modifier.weight(1f),
+                testTag = "action_transfer"
+            )
+            HeroGlassActionTile(
+                icon = Icons.Outlined.ArrowDownward,
+                label = "Retrait",
+                compact = isCompactWidth,
+                onClick = onWithdrawClick,
+                modifier = Modifier.weight(1f),
+                testTag = "action_withdraw"
+            )
+            HeroGlassActionTile(
+                icon = Icons.Outlined.QrCodeScanner,
+                label = "Payer",
+                compact = isCompactWidth,
+                onClick = onQrPayClick,
+                modifier = Modifier.weight(1f),
+                testTag = "action_pay_qr"
+            )
         }
     }
 }
@@ -648,86 +499,54 @@ fun HeroGlassActionTile(
     val reducedMotion = rememberPrefersReducedMotion()
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val isHovered by interactionSource.collectIsHoveredAsState()
-
     val scale by animateFloatAsState(
-        targetValue = when {
-            reducedMotion -> 1f
-            isPressed -> 0.94f
-            isHovered -> 1.03f
-            else -> 1f
-        },
-        animationSpec = if (reducedMotion) tween(0) else spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium),
-        label = "hero_tile_scale"
+        targetValue = if (!reducedMotion && isPressed) 0.95f else 1f,
+        animationSpec = if (reducedMotion) tween(0) else spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMedium),
+        label = "action_tile_scale"
     )
-    val translateY by animateFloatAsState(
-        targetValue = if (!reducedMotion && isPressed) 3f else if (!reducedMotion && isHovered) -2f else 0f,
-        animationSpec = if (reducedMotion) tween(0) else spring(dampingRatio = 0.72f),
-        label = "hero_tile_ty"
-    )
-
-    val shape = RoundedCornerShape(18.dp)
-    Box(
+    val shape = RoundedCornerShape(22.dp)
+    Column(
         modifier = modifier
-            .heightIn(min = 68.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
-                translationY = translateY
             }
-            .shadow(
-                elevation = if (isPressed) 2.dp else 10.dp,
-                shape = shape,
-                ambientColor = Color(0x88000000),
-                spotColor = Color(0x66000000)
-            )
             .clip(shape)
-            .background(
-                Brush.verticalGradient(
-                    listOf(Color(0xD60C0E18), Color(0xEC07080E))
-                )
-            )
-            .border(
-                width = 1.dp,
-                brush = Brush.verticalGradient(
-                    listOf(
-                        Color.White.copy(alpha = if (isHovered) 0.30f else 0.18f),
-                        Color.White.copy(alpha = 0.05f)
-                    )
-                ),
-                shape = shape
-            )
-            .hoverable(interactionSource = interactionSource)
+            .background(ObsidianSurface)
             .clickable(
                 interactionSource = interactionSource,
-                indication = ripple(bounded = true, color = Color.White.copy(alpha = 0.25f)),
+                indication = ripple(bounded = true, color = Color.White.copy(alpha = 0.18f)),
                 role = Role.Button,
                 onClick = onClick
             )
             .then(if (testTag.isNotBlank()) Modifier.testTag(testTag) else Modifier)
-            .padding(horizontal = 4.dp, vertical = 10.dp),
-        contentAlignment = Alignment.Center
+            .padding(vertical = if (compact) 12.dp else 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(5.dp)
+        Box(
+            modifier = Modifier
+                .size(if (compact) 36.dp else 40.dp)
+                .clip(CircleShape)
+                .background(ObsidianCardElevated),
+            contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon,
-                contentDescription = label,
-                tint = Color.White,
-                modifier = Modifier.size(if (compact) 19.dp else 21.dp)
-            )
-            Text(
-                text = label,
-                color = Color.White,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = if (compact) 9.5.sp else 10.5.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center
+                contentDescription = null,
+                tint = TextPrimary,
+                modifier = Modifier.size(if (compact) 18.dp else 20.dp)
             )
         }
+        Text(
+            text = label,
+            color = TextSecondary,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = if (compact) 11.sp else 12.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center
+        )
     }
 }
 
@@ -920,189 +739,122 @@ fun HomeTransactionRow(
     val reducedMotion = rememberPrefersReducedMotion()
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val isHovered by interactionSource.collectIsHoveredAsState()
-
     val scale by animateFloatAsState(
-        targetValue = when {
-            reducedMotion -> 1f
-            isPressed -> 0.985f
-            isHovered -> 1.008f
-            else -> 1f
-        },
-        animationSpec = if (reducedMotion) tween(0) else spring(dampingRatio = 0.78f),
+        targetValue = if (!reducedMotion && isPressed) 0.985f else 1f,
+        animationSpec = if (reducedMotion) tween(0) else spring(dampingRatio = 0.8f),
         label = "tx_row_scale"
     )
 
-    val iconTint = when (tx.type) {
-        TransactionType.SEND, TransactionType.P2P_SELL, TransactionType.WITHDRAWAL, TransactionType.TRANSFER_SENT -> Color(0xFFF59E0B)
-        TransactionType.RECEIVE, TransactionType.P2P_BUY, TransactionType.DEPOSIT, TransactionType.TRANSFER_RECEIVED -> CryptoGreen
-        TransactionType.SWAP, TransactionType.EXCHANGE -> Color(0xFF26A17B)
-        TransactionType.BUY -> Color(0xFF6366F1)
-        TransactionType.STAKE -> HeroVioletTop
-        TransactionType.MERCHANT_PAY -> Color(0xFFEC4899)
-        TransactionType.MERCHANT_RECEIVE -> ElectricBlueHighlight
-        TransactionType.AFFILIATE_REWARD -> CryptoGreen
+    val typeIcon = when (tx.type) {
+        TransactionType.DEPOSIT, TransactionType.BUY -> Icons.Outlined.Add
+        TransactionType.WITHDRAWAL -> Icons.Outlined.ArrowDownward
+        TransactionType.SEND, TransactionType.P2P_SELL, TransactionType.TRANSFER_SENT -> Icons.Outlined.ArrowOutward
+        TransactionType.RECEIVE, TransactionType.P2P_BUY, TransactionType.TRANSFER_RECEIVED -> Icons.AutoMirrored.Outlined.CallReceived
+        TransactionType.SWAP, TransactionType.EXCHANGE, TransactionType.STAKE -> Icons.Outlined.SwapCalls
+        TransactionType.MERCHANT_PAY, TransactionType.MERCHANT_RECEIVE -> Icons.Outlined.QrCode2
+        TransactionType.AFFILIATE_REWARD -> Icons.Outlined.CardGiftcard
+    }
+    val typeLabel = when (tx.type) {
+        TransactionType.DEPOSIT -> "Dépôt"
+        TransactionType.WITHDRAWAL -> "Retrait"
+        TransactionType.TRANSFER_SENT -> "Envoyé"
+        TransactionType.TRANSFER_RECEIVED -> "Reçu"
+        else -> ReceiptUtils.translateStatus(tx.type.name)
     }
 
-    val coinSymbol = remember(tx) {
-        val fullText = "${tx.amountCrypto} ${tx.title} ${tx.subtitle} ${tx.network} ${tx.currency}".uppercase()
-        when {
-            "MONCASH" in fullText -> "MONCASH"
-            "NATCASH" in fullText -> "NATCASH"
-            "BTC" in fullText || "BITCOIN" in fullText -> "BTC"
-            "ETH" in fullText || "ETHEREUM" in fullText -> "ETH"
-            "USDT" in fullText || "TETHER" in fullText -> "USDT"
-            "BNB" in fullText -> "BNB"
-            "SOL" in fullText -> "SOL"
-            "DOGE" in fullText -> "DOGE"
-            "XRP" in fullText -> "XRP"
-            "ADA" in fullText -> "ADA"
-            "AVAX" in fullText -> "AVAX"
-            "HTG" in fullText -> "HTG"
-            "USD" in fullText -> "USD"
-            else -> "ONE"
-        }
-    }
-
-    val dateFormatter = remember { SimpleDateFormat("dd MMM yyyy • HH:mm", Locale.FRANCE) }
+    val dateFormatter = remember { SimpleDateFormat("d MMM yyyy · HH:mm", Locale.FRANCE) }
     val resolvedMethod = tx.paymentMethod.ifBlank { tx.network }
+        .takeUnless {
+            it.equals("ONE WALLET", ignoreCase = true) ||
+                it.equals("ONE_TRANSFER", ignoreCase = true) ||
+                tx.title.contains(it, ignoreCase = true)
+        }
+        .orEmpty()
     val statusUpper = tx.status.trim().uppercase()
     val (statusLabel, statusColor) = when {
         statusUpper in setOf("PENDING", "PENDING_VERIFICATION", "PROCESSING", "RESERVED", "EN ATTENTE") ->
-            "En attente" to Color(0xFFF59E0B)
-        FinancialDashboardCalculator.isApprovedStatus(statusUpper) ->
-            ReceiptUtils.translateStatus(tx.status) to CryptoGreen
+            "En attente" to Color(0xFFF5B544)
         FinancialDashboardCalculator.isRejectedOrFailedStatus(statusUpper) ->
             ReceiptUtils.translateStatus(tx.status) to CryptoRed
-        else -> ReceiptUtils.translateStatus(tx.status) to TextSecondary
+        else -> typeLabel to TextMuted
     }
 
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = ObsidianSurface,
-        border = BorderStroke(
-            1.dp,
-            if (isHovered) Color.White.copy(alpha = 0.16f) else ObsidianGlassBorder
-        ),
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             }
-            .clip(RoundedCornerShape(18.dp))
-            .hoverable(interactionSource = interactionSource)
+            .clip(RoundedCornerShape(22.dp))
+            .background(ObsidianSurface)
             .clickable(
                 interactionSource = interactionSource,
-                indication = ripple(bounded = true, color = Color.White.copy(alpha = 0.16f)),
+                indication = ripple(bounded = true, color = Color.White.copy(alpha = 0.12f)),
                 role = Role.Button,
                 onClick = onClick
             )
+            .padding(horizontal = 14.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 13.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .size(44.dp)
+                .clip(CircleShape)
+                .background(ObsidianCardElevated),
+            contentAlignment = Alignment.Center
         ) {
-            Box(
-                modifier = Modifier.size(42.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(42.dp)
-                        .clip(CircleShape)
-                        .background(ObsidianCardElevated)
-                        .border(1.dp, ObsidianGlassBorder, CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    AssetIconBadge(symbol = coinSymbol, size = 34.dp)
-                }
+            Icon(
+                imageVector = typeIcon,
+                contentDescription = typeLabel,
+                tint = TextPrimary,
+                modifier = Modifier.size(20.dp)
+            )
+        }
 
-                val miniIcon = when (tx.type) {
-                    TransactionType.SEND, TransactionType.P2P_SELL, TransactionType.TRANSFER_SENT -> Icons.Outlined.ArrowOutward
-                    TransactionType.RECEIVE, TransactionType.P2P_BUY, TransactionType.TRANSFER_RECEIVED -> Icons.AutoMirrored.Outlined.CallReceived
-                    TransactionType.SWAP, TransactionType.EXCHANGE -> Icons.Outlined.SwapCalls
-                    TransactionType.BUY, TransactionType.DEPOSIT -> Icons.Default.Add
-                    TransactionType.WITHDRAWAL -> Icons.Default.ArrowCircleUp
-                    TransactionType.STAKE -> Icons.Default.CurrencyExchange
-                    TransactionType.MERCHANT_PAY, TransactionType.MERCHANT_RECEIVE -> Icons.Default.QrCode2
-                    TransactionType.AFFILIATE_REWARD -> Icons.Default.CardGiftcard
-                }
+        Spacer(modifier = Modifier.width(12.dp))
 
-                Box(
-                    modifier = Modifier
-                        .size(16.dp)
-                        .align(Alignment.BottomEnd)
-                        .clip(CircleShape)
-                        .background(ObsidianBlack)
-                        .border(1.dp, ObsidianGlassBorder, CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = miniIcon,
-                        contentDescription = tx.type.name,
-                        tint = iconTint,
-                        modifier = Modifier.size(10.dp)
-                    )
-                }
-            }
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Text(
+                text = if (resolvedMethod.isNotBlank()) "${tx.title}  |  $resolvedMethod" else tx.title,
+                color = TextPrimary,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 14.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = dateFormatter.format(Date(tx.timestamp)),
+                color = TextMuted,
+                fontSize = 12.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
 
-            Spacer(modifier = Modifier.width(12.dp))
+        Spacer(modifier = Modifier.width(10.dp))
 
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Text(
-                    text = if (resolvedMethod.isNotBlank()) "${tx.title} • $resolvedMethod" else tx.title,
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        color = TextPrimary,
-                        fontSize = 13.5.sp
-                    ),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = dateFormatter.format(Date(tx.timestamp)),
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        color = TextSecondary,
-                        fontSize = 11.sp
-                    ),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            Spacer(modifier = Modifier.width(10.dp))
-
-            Column(
-                horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(3.dp)
-            ) {
-                Text(
-                    text = tx.formattedUsd,
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        color = if (tx.isPositive) CryptoGreen else CryptoRed,
-                        fontSize = 13.5.sp
-                    )
-                )
-                Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = statusColor.copy(alpha = 0.14f)
-                ) {
-                    Text(
-                        text = statusLabel,
-                        color = statusColor,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                    )
-                }
-            }
+        Column(
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Text(
+                text = tx.formattedUsd,
+                color = if (tx.isPositive) CryptoGreen else CryptoRed,
+                fontWeight = FontWeight.Bold,
+                fontSize = 14.sp,
+                maxLines = 1
+            )
+            Text(
+                text = statusLabel,
+                color = statusColor,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1
+            )
         }
     }
 }

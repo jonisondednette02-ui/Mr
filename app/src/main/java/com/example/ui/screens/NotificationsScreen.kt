@@ -96,7 +96,7 @@ fun NotificationsScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFF0B0E17))
+            .background(Color(0xFF131317))
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {

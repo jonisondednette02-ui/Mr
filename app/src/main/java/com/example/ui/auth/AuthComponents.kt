@@ -490,7 +490,7 @@ fun AuthScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF02040A))
+            .background(Color(0xFF08080A))
             .systemBarsPadding()
     ) {
         ReferenceFintechAtmosphereCanvas()
@@ -707,7 +707,7 @@ private fun OnboardingView(
                             .width(dotWidth)
                             .clip(CircleShape)
                             .background(
-                                if (isSelected) Color(0xFF0B5CFF) else Color.White.copy(alpha = 0.85f)
+                                if (isSelected) Color(0xFF7B5BF2) else Color.White.copy(alpha = 0.85f)
                             )
                             .clickable {
                                 scope.launch { pagerState.animateScrollToPage(index) }
@@ -750,7 +750,7 @@ private fun OnboardingView(
                     .shadow(
                         elevation = 16.dp,
                         shape = RoundedCornerShape(28.dp),
-                        spotColor = Color(0xFF0B5CFF).copy(alpha = 0.65f)
+                        spotColor = Color(0xFF7B5BF2).copy(alpha = 0.65f)
                     )
                     .border(
                         width = 1.dp,
@@ -766,7 +766,7 @@ private fun OnboardingView(
                         .fillMaxSize()
                         .background(
                             Brush.horizontalGradient(
-                                listOf(Color(0xFF0048FF), Color(0xFF0B5CFF), Color(0xFF2563EB))
+                                listOf(Color(0xFF0048FF), Color(0xFF7B5BF2), Color(0xFF6A3BF0))
                             )
                         ),
                     contentAlignment = Alignment.Center
@@ -919,8 +919,8 @@ fun FloatingCryptoPill(
             .shadow(
                 12.dp,
                 RoundedCornerShape(16.dp),
-                ambientColor = Color(0x3300F0FF),
-                spotColor = Color(0x3300F0FF)
+                ambientColor = Color(0x33A98BFF),
+                spotColor = Color(0x33A98BFF)
             )
             .border(1.dp, BorderGlow.copy(alpha = 0.8f), RoundedCornerShape(16.dp)),
         shape = RoundedCornerShape(16.dp),

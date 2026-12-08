@@ -151,7 +151,7 @@ fun SplashScreen(
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        Color(0xFF050812),
+                        Color(0xFF0B0B0E),
                         Color(0xFF080D1C),
                         Color(0xFF060914)
                     )

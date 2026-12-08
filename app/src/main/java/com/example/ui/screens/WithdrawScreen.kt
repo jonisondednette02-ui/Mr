@@ -103,7 +103,7 @@ private val NightBlue = Color(0xFF0A1628)
 private val NightBlueCard = Color(0xFF10223D)
 private val NightBlueElevated = Color(0xFF163055)
 private val NightBlueBorder = Color(0xFF23426F)
-private val ProBlue = Color(0xFF2563EB)
+private val ProBlue = Color(0xFF6A3BF0)
 private val CrispWhite = Color(0xFFFFFFFF)
 private val MutedSlate = Color(0xFF94A3B8)
 
@@ -334,7 +334,7 @@ fun WithdrawScreen(
                                                     Spacer(modifier = Modifier.height(2.dp))
                                                     Text(
                                                         text = subtitle,
-                                                        color = if (isSelected) Color(0xFF93C5FD) else MutedSlate,
+                                                        color = if (isSelected) Color(0xFFC9B6FF) else MutedSlate,
                                                         fontSize = 12.sp
                                                     )
                                                 }
@@ -387,7 +387,7 @@ fun WithdrawScreen(
                             ) {
                                 Text(
                                     text = "Étape 2/3 • Informations & Montant (${selectedRail.displayName})",
-                                    color = Color(0xFF93C5FD),
+                                    color = Color(0xFFC9B6FF),
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 13.sp
                                 )
@@ -458,7 +458,7 @@ fun WithdrawScreen(
                                             {
                                                 Text(
                                                     "Frais ${selectedRail.withdrawFeePercent}% : ${"%.2f".format(fee)} ${selectedCurrency.code} • Net envoyé : ${"%.2f".format(netPayout)} ${selectedCurrency.code}",
-                                                    color = Color(0xFF93C5FD)
+                                                    color = Color(0xFFC9B6FF)
                                                 )
                                             }
                                         }
@@ -469,7 +469,7 @@ fun WithdrawScreen(
                                         unfocusedBorderColor = NightBlueBorder,
                                         focusedTextColor = CrispWhite,
                                         unfocusedTextColor = CrispWhite,
-                                        focusedLabelColor = Color(0xFF93C5FD),
+                                        focusedLabelColor = Color(0xFFC9B6FF),
                                         unfocusedLabelColor = MutedSlate
                                     ),
                                     modifier = Modifier
@@ -536,7 +536,7 @@ fun WithdrawScreen(
                                         unfocusedBorderColor = NightBlueBorder,
                                         focusedTextColor = CrispWhite,
                                         unfocusedTextColor = CrispWhite,
-                                        focusedLabelColor = Color(0xFF93C5FD),
+                                        focusedLabelColor = Color(0xFFC9B6FF),
                                         unfocusedLabelColor = MutedSlate
                                     ),
                                     modifier = Modifier
@@ -556,7 +556,7 @@ fun WithdrawScreen(
                                         unfocusedBorderColor = NightBlueBorder,
                                         focusedTextColor = CrispWhite,
                                         unfocusedTextColor = CrispWhite,
-                                        focusedLabelColor = Color(0xFF93C5FD),
+                                        focusedLabelColor = Color(0xFFC9B6FF),
                                         unfocusedLabelColor = MutedSlate
                                     ),
                                     modifier = Modifier
@@ -615,7 +615,7 @@ fun WithdrawScreen(
                                     Column {
                                         Text(
                                             text = "Étape 3/3 • Récapitulatif du retrait",
-                                            color = Color(0xFF93C5FD),
+                                            color = Color(0xFFC9B6FF),
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 13.sp
                                         )
