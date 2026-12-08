@@ -281,11 +281,12 @@ internal fun JSONObject.toCryptoAsset(): CryptoAsset {
     )
 }
 
-internal fun JSONObject.toTransactionItem(): TransactionItem {
+/** Returns null for an unknown `type` rather than passing it off as a deposit. */
+internal fun JSONObject.toTransactionItem(): TransactionItem? {
     val id = stringVal("id")
-    val rawType = stringVal("type", TransactionType.DEPOSIT.name)
+    val rawType = stringVal("type")
     val type = TransactionType.entries.firstOrNull { it.name.equals(rawType, ignoreCase = true) }
-        ?: TransactionType.DEPOSIT
+        ?: return null
     return TransactionItem(
         id = id,
         type = type,

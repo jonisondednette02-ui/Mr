@@ -18,6 +18,21 @@ enum class TransactionType {
     AFFILIATE_REWARD
 }
 
+/**
+ * Types shown in the user's transaction history: deposits, withdrawals and
+ * P2P transfers between ONE Wallet users. Everything else (crypto sends,
+ * cashback conversions, legacy rows) is kept out of the history.
+ */
+val HISTORY_TRANSACTION_TYPES: Set<TransactionType> = setOf(
+    TransactionType.DEPOSIT,
+    TransactionType.WITHDRAWAL,
+    TransactionType.TRANSFER_SENT,
+    TransactionType.TRANSFER_RECEIVED
+)
+
+val TransactionType.isP2pTransfer: Boolean
+    get() = this == TransactionType.TRANSFER_SENT || this == TransactionType.TRANSFER_RECEIVED
+
 data class CryptoAsset(
     val id: String,
     val symbol: String,

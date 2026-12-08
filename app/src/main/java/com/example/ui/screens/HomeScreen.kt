@@ -134,8 +134,7 @@ fun HomeScreen(
             "Dépôts" -> transactions.filter { it.type == TransactionType.DEPOSIT }
             "Retraits" -> transactions.filter { it.type == TransactionType.WITHDRAWAL }
             "Transferts" -> transactions.filter {
-                it.type == TransactionType.TRANSFER_SENT || it.type == TransactionType.TRANSFER_RECEIVED ||
-                    it.type == TransactionType.SEND || it.type == TransactionType.RECEIVE
+                it.type == TransactionType.TRANSFER_SENT || it.type == TransactionType.TRANSFER_RECEIVED
             }
             else -> transactions
         }
@@ -281,7 +280,7 @@ fun HomeScreen(
                                     onClick = { viewModel.setActivityFilter(filter) },
                                     label = {
                                         Text(
-                                            text = filter,
+                                            text = if (filter == "Transferts") "Transferts P2P" else filter,
                                             style = MaterialTheme.typography.labelSmall.copy(
                                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                                             )

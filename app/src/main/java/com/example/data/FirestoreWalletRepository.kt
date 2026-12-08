@@ -2,6 +2,7 @@ package com.example.data
 
 import com.example.model.AdminConfig
 import com.example.model.CryptoAsset
+import com.example.model.HISTORY_TRANSACTION_TYPES
 import com.example.model.NetworkInfo
 import com.example.model.TradingPair
 import com.example.model.TransactionItem
@@ -72,8 +73,13 @@ class FirestoreWalletRepository(private val backend: SupabaseBackend) {
         return jsonArrayFlow(
             "wallet_transactions",
             "user_id" to "eq.$uid",
+            "type" to "in.(${HISTORY_TRANSACTION_TYPES.joinToString(",") { it.name }})",
             "order" to "created_at.desc"
-        ).map { rows -> rows.toObjects { it.toTransactionItem() } }
+        ).map { rows ->
+            rows.toObjects { it.toTransactionItem() }
+                .filterNotNull()
+                .filter { it.type in HISTORY_TRANSACTION_TYPES }
+        }
     }
 
     fun observeUserNotifications(uid: String): Flow<List<WalletNotification>> {

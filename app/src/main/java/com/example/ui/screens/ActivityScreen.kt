@@ -67,6 +67,9 @@ import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import com.example.viewmodel.OneFinanceViewModel
 import com.example.viewmodel.WalletViewModel
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -123,6 +126,7 @@ fun ActivityScreen(
     }
 
     val typeOptions = listOf("Tous", "Dépôts", "Retraits", "Transferts")
+    fun typeLabel(option: String) = if (option == "Transferts") "Transferts P2P" else option
     val statusOptions = listOf("Tous", "Approuvées", "En attente", "Refusées")
     val currencyOptions = listOf("Toutes", "HTG", "USD", "USDT")
     val dateOptions = FinancialDashboardCalculator.ActivityDateRange.entries
@@ -136,6 +140,12 @@ fun ActivityScreen(
             statusFilter = statusFilter,
             dateRange = dateRange
         )
+    }
+
+    val groupedByDay = remember(filtered) {
+        filtered
+            .sortedByDescending { it.timestamp }
+            .groupBy { historyDayLabel(it.timestamp) }
     }
 
     val ownerName = profile.displayName.ifBlank { "Utilisateur ONE" }
@@ -157,7 +167,7 @@ fun ActivityScreen(
         item {
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "Journal & Tableau financier",
+                text = "Historique des transactions",
                 style = MaterialTheme.typography.titleLarge.copy(
                     fontSize = 23.sp,
                     fontWeight = FontWeight.Bold,
@@ -165,7 +175,7 @@ fun ActivityScreen(
                 )
             )
             Text(
-                text = "Seules les transactions réellement approuvées sont comptabilisées.",
+                text = "Dépôts, retraits et transferts P2P. Seules les opérations approuvées entrent dans les totaux.",
                 color = TextSecondary,
                 fontSize = 12.sp
             )
@@ -245,7 +255,7 @@ fun ActivityScreen(
                             FilterChip(
                                 selected = isSelected,
                                 onClick = { typeFilter = option },
-                                label = { Text(option, fontSize = 11.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium) },
+                                label = { Text(typeLabel(option), fontSize = 11.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium) },
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = NeonCyan.copy(alpha = 0.2f),
                                     selectedLabelColor = NeonCyan,
@@ -370,16 +380,36 @@ fun ActivityScreen(
                         .padding(40.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(text = "Aucune transaction pour ce filtre", color = TextMuted)
+                    Text(
+                        text = if (transactions.isEmpty()) {
+                            "Aucun dépôt, retrait ou transfert P2P pour l'instant"
+                        } else {
+                            "Aucune transaction pour ce filtre"
+                        },
+                        color = TextMuted
+                    )
                 }
             }
         } else {
-            items(filtered, key = { it.id }) { tx ->
-                TransactionRowItem(
-                    tx = tx,
-                    fallbackUserName = ownerName,
-                    onClick = { selectedTx = tx }
-                )
+            groupedByDay.forEach { (dayLabel, dayTransactions) ->
+                item(key = "day_$dayLabel") {
+                    Text(
+                        text = dayLabel,
+                        color = TextSecondary,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp,
+                        modifier = Modifier
+                            .padding(top = 6.dp, start = 4.dp)
+                            .testTag("activity_day_header")
+                    )
+                }
+                items(dayTransactions, key = { it.id }) { tx ->
+                    TransactionRowItem(
+                        tx = tx,
+                        fallbackUserName = ownerName,
+                        onClick = { selectedTx = tx }
+                    )
+                }
             }
         }
 
@@ -400,6 +430,27 @@ fun ActivityScreen(
                 onDismiss = { selectedTx = null }
             )
         }
+    }
+}
+
+/** "Aujourd'hui", "Hier", or the full date in French, used as a section header. */
+internal fun historyDayLabel(timestamp: Long, nowMs: Long = System.currentTimeMillis()): String {
+    fun startOfDay(ms: Long) = Calendar.getInstance().apply {
+        timeInMillis = ms
+        set(Calendar.HOUR_OF_DAY, 0)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
+    val today = startOfDay(nowMs)
+    val yesterday = startOfDay(today - 1) // DST-safe: last millisecond of the previous day
+    val day = startOfDay(timestamp)
+    return when {
+        day == today -> "Aujourd'hui"
+        day == yesterday -> "Hier"
+        else -> SimpleDateFormat("EEEE d MMMM yyyy", Locale.FRANCE)
+            .format(timestamp)
+            .replaceFirstChar { it.titlecase(Locale.FRANCE) }
     }
 }
 

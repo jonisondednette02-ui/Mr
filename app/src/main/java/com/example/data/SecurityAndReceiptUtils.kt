@@ -1134,10 +1134,9 @@ object FinancialDashboardCalculator {
                 "TOUS", "TOUTES", "ALL", "" -> true
                 "DÉPÔTS", "DEPOTS", "DEPOSIT" -> tx.type == com.example.model.TransactionType.DEPOSIT
                 "RETRAITS", "WITHDRAWAL" -> tx.type == com.example.model.TransactionType.WITHDRAWAL
-                "TRANSFERTS", "TRANSFER" -> tx.type == com.example.model.TransactionType.TRANSFER_SENT ||
-                    tx.type == com.example.model.TransactionType.TRANSFER_RECEIVED ||
-                    tx.type == com.example.model.TransactionType.SEND ||
-                    tx.type == com.example.model.TransactionType.RECEIVE
+                "TRANSFERTS", "TRANSFERTS P2P", "TRANSFER", "P2P" ->
+                    tx.type == com.example.model.TransactionType.TRANSFER_SENT ||
+                        tx.type == com.example.model.TransactionType.TRANSFER_RECEIVED
                 else -> true
             }
             val currencyOk = when (currencyFilter.trim().uppercase()) {

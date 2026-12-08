@@ -1167,4 +1167,31 @@ class ExampleUnitTest {
     val offlineMsg = com.example.data.TranzakHttpErrorMapper.mapNetworkException(java.net.UnknownHostException("cloudfunctions.net")).message.orEmpty()
     assertTrue(offlineMsg.contains("Connexion réseau impossible"))
   }
+
+  @Test
+  fun transactionHistory_keepsOnlyDepositsWithdrawalsAndP2pTransfers() {
+    assertEquals(
+      setOf(TransactionType.DEPOSIT, TransactionType.WITHDRAWAL, TransactionType.TRANSFER_SENT, TransactionType.TRANSFER_RECEIVED),
+      com.example.model.HISTORY_TRANSACTION_TYPES
+    )
+    fun tx(id: String, type: TransactionType) =
+      TransactionItem(id = id, type = type, title = id, subtitle = "", amountCrypto = "", amountUsd = 1.0, timestamp = 0L)
+    val all = listOf(
+      tx("dep", TransactionType.DEPOSIT),
+      tx("out", TransactionType.TRANSFER_SENT),
+      tx("in", TransactionType.TRANSFER_RECEIVED),
+      tx("crypto", TransactionType.SEND)
+    )
+    val p2p = com.example.data.FinancialDashboardCalculator.filterTransactionsMulti(all, typeFilter = "Transferts")
+    assertEquals(listOf("out", "in"), p2p.map { it.id })
+  }
+
+  @Test
+  fun transactionHistory_dayHeaders() {
+    val now = java.util.Calendar.getInstance().apply { set(2026, 11, 8, 15, 0, 0) }.timeInMillis
+    val hour = 60L * 60L * 1000L
+    assertEquals("Aujourd'hui", com.example.ui.screens.historyDayLabel(now - 2 * hour, now))
+    assertEquals("Hier", com.example.ui.screens.historyDayLabel(now - 20 * hour, now))
+    assertEquals("Samedi 5 décembre 2026", com.example.ui.screens.historyDayLabel(now - 72 * hour, now))
+  }
 }
