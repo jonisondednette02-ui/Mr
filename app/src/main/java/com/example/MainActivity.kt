@@ -54,6 +54,7 @@ import com.example.ui.auth.PendingOnboardingProfile
 import com.example.ui.auth.attemptAutoSignIn
 import com.example.ui.auth.pendingProfileFromSignupMetadata
 import com.example.ui.components.CryptoBottomNavBar
+import com.example.ui.components.TranzakPaymentOverlay
 import com.example.ui.components.OneOperationFeedbackBanner
 import com.example.ui.screens.AccountWalletScreen
 import com.example.ui.screens.ActivityScreen
@@ -323,73 +324,78 @@ fun WalletApp(
         }
     }
 
-    Scaffold(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(ObsidianBlack),
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        bottomBar = {
-            CryptoBottomNavBar(
-                currentScreen = currentScreen,
-                onNavigate = { screen -> viewModel.navigateTo(screen) }
-            )
-        },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        containerColor = ObsidianBlack
-    ) { innerPadding ->
-        Box(
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(bottom = innerPadding.calculateBottomPadding())
-                .background(ObsidianBlack)
-        ) {
-            AnimatedContent(
-                targetState = currentScreen,
-                transitionSpec = {
-                    (fadeIn() + slideInHorizontally { width -> if (targetState.ordinal > initialState.ordinal) width / 4 else -width / 4 })
-                        .togetherWith(fadeOut() + slideOutHorizontally { width -> if (targetState.ordinal > initialState.ordinal) -width / 4 else width / 4 })
-                },
-                label = "screen_transition"
-            ) { targetScreen ->
-                when (targetScreen) {
-                    AppScreen.HOME -> HomeScreen(viewModel = viewModel, oneViewModel = oneViewModel)
-                    AppScreen.GIFT_CARDS -> GiftCardScreen(walletViewModel = viewModel)
-                    AppScreen.WALLET -> AccountWalletScreen(walletViewModel = viewModel, oneViewModel = oneViewModel)
-                    AppScreen.ACTIVITY -> ActivityScreen(viewModel = viewModel, oneViewModel = oneViewModel)
-                    AppScreen.PROFILE -> ProfileScreen(viewModel = viewModel, oneViewModel = oneViewModel)
-
-                    AppScreen.DEPOSIT -> DepositScreen(walletViewModel = viewModel, oneViewModel = oneViewModel)
-                    AppScreen.WITHDRAW -> WithdrawScreen(walletViewModel = viewModel, oneViewModel = oneViewModel)
-                    AppScreen.TRANSFER -> TransferScreen(walletViewModel = viewModel, oneViewModel = oneViewModel)
-                    AppScreen.QR_PAY -> QrPayScreen(walletViewModel = viewModel, oneViewModel = oneViewModel)
-                    AppScreen.VIRTUAL_CARD -> OneCardScreen(walletViewModel = viewModel, oneViewModel = oneViewModel)
-                    AppScreen.CRYPTO_WALLET -> CryptoWalletScreen(walletViewModel = viewModel, oneViewModel = oneViewModel)
-
-                    AppScreen.SEND -> SendScreen(viewModel = viewModel)
-                    AppScreen.RECEIVE -> ReceiveScreen(viewModel = viewModel, oneViewModel = oneViewModel)
-                    AppScreen.ADMIN_DASHBOARD -> AdminDashboardScreen(viewModel = viewModel, oneViewModel = oneViewModel)
-                    AppScreen.NOTIFICATIONS -> NotificationsScreen(viewModel = viewModel)
-                    AppScreen.REFERRAL_CASHBACK -> ReferralCashbackScreen(
-                        walletViewModel = viewModel,
-                        oneViewModel = oneViewModel,
-                        initialReferralCode = initialReferralCode
-                    )
-                }
-            }
-
-            OneOperationFeedbackBanner(
-                successMessage = actionMessage ?: userNotification,
-                errorMessage = actionError,
-                onDismiss = {
-                    oneViewModel.clearFeedback()
-                    viewModel.clearNotification()
-                },
+                .background(ObsidianBlack),
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            bottomBar = {
+                CryptoBottomNavBar(
+                    currentScreen = currentScreen,
+                    onNavigate = { screen -> viewModel.navigateTo(screen) }
+                )
+            },
+            snackbarHost = { SnackbarHost(snackbarHostState) },
+            containerColor = ObsidianBlack
+        ) { innerPadding ->
+            Box(
                 modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .widthIn(max = 600.dp)
-                    .statusBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 10.dp)
-            )
+                    .fillMaxSize()
+                    .padding(bottom = innerPadding.calculateBottomPadding())
+                    .background(ObsidianBlack)
+            ) {
+                AnimatedContent(
+                    targetState = currentScreen,
+                    transitionSpec = {
+                        (fadeIn() + slideInHorizontally { width -> if (targetState.ordinal > initialState.ordinal) width / 4 else -width / 4 })
+                            .togetherWith(fadeOut() + slideOutHorizontally { width -> if (targetState.ordinal > initialState.ordinal) -width / 4 else width / 4 })
+                    },
+                    label = "screen_transition"
+                ) { targetScreen ->
+                    when (targetScreen) {
+                        AppScreen.HOME -> HomeScreen(viewModel = viewModel, oneViewModel = oneViewModel)
+                        AppScreen.GIFT_CARDS -> GiftCardScreen(walletViewModel = viewModel)
+                        AppScreen.WALLET -> AccountWalletScreen(walletViewModel = viewModel, oneViewModel = oneViewModel)
+                        AppScreen.ACTIVITY -> ActivityScreen(viewModel = viewModel, oneViewModel = oneViewModel)
+                        AppScreen.PROFILE -> ProfileScreen(viewModel = viewModel, oneViewModel = oneViewModel)
+
+                        AppScreen.DEPOSIT -> DepositScreen(walletViewModel = viewModel, oneViewModel = oneViewModel)
+                        AppScreen.WITHDRAW -> WithdrawScreen(walletViewModel = viewModel, oneViewModel = oneViewModel)
+                        AppScreen.TRANSFER -> TransferScreen(walletViewModel = viewModel, oneViewModel = oneViewModel)
+                        AppScreen.QR_PAY -> QrPayScreen(walletViewModel = viewModel, oneViewModel = oneViewModel)
+                        AppScreen.VIRTUAL_CARD -> OneCardScreen(walletViewModel = viewModel, oneViewModel = oneViewModel)
+                        AppScreen.CRYPTO_WALLET -> CryptoWalletScreen(walletViewModel = viewModel, oneViewModel = oneViewModel)
+
+                        AppScreen.SEND -> SendScreen(viewModel = viewModel)
+                        AppScreen.RECEIVE -> ReceiveScreen(viewModel = viewModel, oneViewModel = oneViewModel)
+                        AppScreen.ADMIN_DASHBOARD -> AdminDashboardScreen(viewModel = viewModel, oneViewModel = oneViewModel)
+                        AppScreen.NOTIFICATIONS -> NotificationsScreen(viewModel = viewModel)
+                        AppScreen.REFERRAL_CASHBACK -> ReferralCashbackScreen(
+                            walletViewModel = viewModel,
+                            oneViewModel = oneViewModel,
+                            initialReferralCode = initialReferralCode
+                        )
+                    }
+                }
+
+                OneOperationFeedbackBanner(
+                    successMessage = actionMessage ?: userNotification,
+                    errorMessage = actionError,
+                    onDismiss = {
+                        oneViewModel.clearFeedback()
+                        viewModel.clearNotification()
+                    },
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .widthIn(max = 600.dp)
+                        .statusBarsPadding()
+                        .padding(horizontal = 20.dp, vertical = 10.dp)
+                )
+            }
         }
+
+        // In-app MonCash / NatCash / card page, above every screen and the nav bar
+        TranzakPaymentOverlay(oneViewModel = oneViewModel)
     }
 }

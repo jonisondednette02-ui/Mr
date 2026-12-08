@@ -1,7 +1,5 @@
 package com.example.ui.screens
 
-import android.content.Intent
-import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
@@ -46,6 +44,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -146,10 +145,12 @@ fun DepositScreen(
         walletViewModel.navigateTo(AppScreen.HOME)
     }
 
+    // The payment page opens inside the app (WebView), never in a browser;
+    // WalletApp draws it above every screen.
     val openTranzakUrl: (String) -> Unit = { url ->
-        runCatching {
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-        }.onFailure {
+        if (url.startsWith("https://")) {
+            oneViewModel.openTranzakPaymentPage(url)
+        } else {
             Toast.makeText(
                 context,
                 "Impossible d'ouvrir la page de paiement.",

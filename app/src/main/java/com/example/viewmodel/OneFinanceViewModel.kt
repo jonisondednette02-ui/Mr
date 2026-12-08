@@ -178,6 +178,18 @@ class OneFinanceViewModel(
     val tranzakSessions: StateFlow<List<TranzakPaymentSession>> = _tranzakSessions.asStateFlow()
 
     private val _isTranzakLoading = MutableStateFlow(false)
+
+    // In-app payment page (MonCash / NatCash / card), shown above every screen.
+    private val _tranzakPaymentPageUrl = MutableStateFlow<String?>(null)
+    val tranzakPaymentPageUrl: StateFlow<String?> = _tranzakPaymentPageUrl.asStateFlow()
+
+    fun openTranzakPaymentPage(url: String) {
+        if (url.startsWith("https://")) _tranzakPaymentPageUrl.value = url
+    }
+
+    fun closeTranzakPaymentPage() {
+        _tranzakPaymentPageUrl.value = null
+    }
     val isTranzakLoading: StateFlow<Boolean> = _isTranzakLoading.asStateFlow()
 
     // Synchronized Financial Dashboard metrics (HTG vs USD strictly separated, only approved/completed)
@@ -588,6 +600,31 @@ class OneFinanceViewModel(
                 }
             } finally {
                 _isTranzakLoading.value = false
+            }
+        }
+    }
+
+    /**
+     * Silent status check used while the in-app payment page is open: no
+     * spinner and no "still pending" message, only the final outcome.
+     */
+    suspend fun pollTranzakDeposit(transactionId: String, forceProviderVerify: Boolean = false) {
+        if (transactionId.isBlank()) return
+        val previous = _tranzakSessions.value.firstOrNull { it.transactionId == transactionId }
+        tranzakClient.verifyPaymentOnServer(transactionId, forceProviderVerify).onSuccess { session ->
+            _activeTranzakSession.value = session
+            _tranzakSessions.value = listOf(session) +
+                _tranzakSessions.value.filterNot { it.transactionId == session.transactionId }
+            val changed = previous?.status != session.status || previous.credited != session.credited
+            if (!changed) return@onSuccess
+            when (session.status.lowercase()) {
+                "completed", "successful", "succeeded" -> {
+                    _actionMessage.value = "Paiement ${session.reference} confirmé par le serveur !"
+                    refreshWalletsNow()
+                }
+                "failed", "declined", "cancelled" -> {
+                    _actionError.value = session.failureReason ?: "Paiement Tranzak échoué ou refusé."
+                }
             }
         }
     }
