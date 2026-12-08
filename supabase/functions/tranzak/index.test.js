@@ -256,5 +256,6 @@ test("live API keys are refused before any Tranzak request", async () => {
     }),
   );
   assert.equal(response.status, 503);
+  assert.match((await response.json()).error, /TRANZAK_ALLOW_LIVE/);
   assert.equal(calls.some((call) => call.url.includes("tranzak.co")), false);
 });

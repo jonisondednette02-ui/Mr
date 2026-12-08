@@ -24,8 +24,12 @@ function jsonResponse(status: number, payload: unknown): Response {
 function errorResponse(error: unknown): Response {
   const err = error as Error & { statusCode?: number; code?: string };
   const status = Number.isInteger(err?.statusCode) ? err.statusCode! : 500;
+  // Errors thrown here with an explicit statusCode carry our own messages
+  // (configuration problems, Tranzak HTTP status) and never secrets, so they
+  // are shown; unexpected exceptions stay masked.
+  const expose = status < 500 || Number.isInteger(err?.statusCode);
   return jsonResponse(status, {
-    error: status >= 500 ? "Internal server error" : err.message,
+    error: expose ? err.message : "Internal server error",
     ...(err?.code ? { code: err.code } : {}),
   });
 }
