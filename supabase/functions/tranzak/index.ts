@@ -124,12 +124,21 @@ function normalizeStatus(data: Record<string, any>): string {
   return String(data.status || "").trim().toLowerCase();
 }
 
-function createTranzakClient(apiKey: string, fetchImpl: typeof fetch) {
+// Live keys move real money, so they are only accepted when the operator has
+// explicitly set TRANZAK_ALLOW_LIVE=true next to the tk_live_ key.
+function createTranzakClient(apiKey: string, fetchImpl: typeof fetch, allowLive = false) {
   const key = apiKey.trim();
-  if (!key.startsWith("tk_test_")) {
-    throw Object.assign(new Error("TRANZAK_API_KEY must be a test key starting with 'tk_test_'."), {
-      statusCode: 503,
-    });
+  const isTest = key.startsWith("tk_test_");
+  const isLive = key.startsWith("tk_live_");
+  if (!isTest && !(isLive && allowLive)) {
+    throw Object.assign(
+      new Error(
+        isLive
+          ? "TRANZAK_API_KEY is a live key: set TRANZAK_ALLOW_LIVE=true to enable real payments."
+          : "TRANZAK_API_KEY must start with 'tk_test_' or 'tk_live_'.",
+      ),
+      { statusCode: 503 },
+    );
   }
   async function request(method: string, path: string, body?: unknown) {
     const response = await fetchImpl(`${GATEWAY_BASE_URL}${path}`, {
@@ -195,6 +204,8 @@ export function createTranzakHandler(options: {
 } = {}) {
   const getEnv = options.env || envValue;
   const fetchImpl = options.fetchImpl || fetch;
+
+  const liveAllowed = () => getEnv("TRANZAK_ALLOW_LIVE").trim().toLowerCase() === "true";
 
   function requiredEnv(name: string): string {
     const value = getEnv(name).trim();
@@ -341,7 +352,7 @@ export function createTranzakHandler(options: {
   }
 
   async function fetchRemotePayment(transactionId: string, verify = false) {
-    const client = createTranzakClient(requiredEnv("TRANZAK_API_KEY"), fetchImpl);
+    const client = createTranzakClient(requiredEnv("TRANZAK_API_KEY"), fetchImpl, liveAllowed());
     if (verify) {
       // /verify refreshes the status with the provider but returns only
       // transaction_id + status (no reference/amount/currency), so the full
@@ -465,7 +476,7 @@ export function createTranzakHandler(options: {
       }
 
       const user = await verifyUser(request);
-      const client = () => createTranzakClient(requiredEnv("TRANZAK_API_KEY"), fetchImpl);
+      const client = () => createTranzakClient(requiredEnv("TRANZAK_API_KEY"), fetchImpl, liveAllowed());
 
       if (
         method === "POST" &&
@@ -543,7 +554,9 @@ export function createTranzakHandler(options: {
             credited: false,
             payment_url: data.payment_url || data.links?.paymentAuthUrl || data.paymentAuthUrl || null,
             payment_intent_id: data.payment_intent_id || null,
-            test_mode: true,
+            test_mode: typeof data.test_mode === "boolean"
+              ? data.test_mode
+              : !requiredEnv("TRANZAK_API_KEY").startsWith("tk_live_"),
             simulated: Boolean(data.simulated),
           }),
         });

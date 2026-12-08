@@ -235,6 +235,19 @@ test("status routes hide payments not owned by the authenticated user", async ()
   assert.equal(calls.some((call) => call.url.includes("tranzak.co")), false);
 });
 
+test("live API key is used only when TRANZAK_ALLOW_LIVE=true", async () => {
+  const { calls, handler } = createHarness({ TRANZAK_API_KEY: "tk_live_allowed", TRANZAK_ALLOW_LIVE: "true" }, { ...payment, status: "processing" });
+  const response = await handler(
+    new Request("https://edge.test/api/tranzak/payments/tz-test-1/verify", {
+      method: "POST",
+      headers: { Authorization: "Bearer user-access-token" },
+    }),
+  );
+  assert.equal(response.status, 200);
+  const remote = calls.find((call) => call.url.includes("tranzak.co"));
+  assert.equal(remote.init.headers["X-Api-Key"], "tk_live_allowed");
+});
+
 test("live API keys are refused before any Tranzak request", async () => {
   const { calls, handler } = createHarness({ TRANZAK_API_KEY: "tk_live_not-allowed" });
   const response = await handler(
