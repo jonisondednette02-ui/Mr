@@ -38,6 +38,82 @@ Crypto sends are disabled in the Android app until a trusted chain worker and se
 - Node.js 22 for local Edge Function tests
 - Supabase CLI for CLI-based deployment (optional if using the Supabase Dashboard)
 
+## Installation: from clone to APK
+
+These steps take a fresh machine from cloning the repository to an installable APK. Commands are for Windows PowerShell; macOS/Linux equivalents are noted where they differ.
+
+### 1. Install the prerequisites
+
+- [Git](https://git-scm.com/downloads)
+- [Android Studio](https://developer.android.com/studio). On first launch, let it install the **Android SDK Platform 36** and **Android SDK Build-Tools**. It also installs a JDK 17+ and creates the debug keystore used in step 5.
+- JDK 17 or newer on your `PATH` (check with `java -version`). You can use the JDK bundled with Android Studio: `C:\Program Files\Android\Android Studio\jbr\bin`.
+- Node.js 22+ (only to run the Edge Function tests).
+
+### 2. Clone the repository
+
+```powershell
+git clone https://github.com/jonisondednette02-ui/Mr.git
+cd Mr
+```
+
+### 3. Point Gradle to the Android SDK
+
+Create a `local.properties` file at the project root (it is git-ignored). Android Studio creates it automatically when you open the project; otherwise:
+
+```powershell
+"sdk.dir=$($env:LOCALAPPDATA -replace '\\','/')/Android/Sdk" | Out-File -Encoding ascii local.properties
+```
+
+On macOS/Linux: `echo "sdk.dir=$HOME/Library/Android/sdk" > local.properties` (macOS) or `echo "sdk.dir=$HOME/Android/Sdk" > local.properties` (Linux).
+
+### 4. Create the `.env` file
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Open `.env` and fill in the client values (see [Android setup](#android-setup)): `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_TRANZAK_FUNCTION_URL`, `GOOGLE_WEB_CLIENT_ID` and `ALCHEMY_API_KEY`. Never commit `.env`, and never put a Supabase service-role key or a Tranzak key in it for the app.
+
+### 5. Add the debug keystore
+
+The debug build is signed with `debug.keystore` at the project root (git-ignored). Copy the one Android Studio created:
+
+```powershell
+Copy-Item "$env:USERPROFILE\.android\debug.keystore" .\debug.keystore
+```
+
+If it does not exist yet, generate one:
+
+```powershell
+keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+```
+
+For Google sign-in, register this keystore's SHA-1 (`keytool -list -v -keystore debug.keystore -storepass android`) on the Android OAuth client in Google Cloud.
+
+### 6. Build the APK
+
+```powershell
+java -classpath .\gradle\wrapper\gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain assembleDebug
+```
+
+On macOS/Linux: `./gradlew assembleDebug`. The first build downloads Gradle and the dependencies, which takes several minutes.
+
+The APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
+
+### 7. Install it on a phone
+
+Enable **Developer options → USB debugging** on the phone, connect it, then:
+
+```powershell
+& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r .\app\build\outputs\apk\debug\app-debug.apk
+```
+
+You can also copy the APK to the phone and open it (allow installs from unknown sources).
+
+### 8. Backend (one time per Supabase project)
+
+The app needs the Supabase backend configured once: apply the [database migrations](#apply-database-migrations), [deploy the Edge Functions](#deploy-edge-functions) and set their secrets. Skip this when using the existing configured project.
+
 ## Android setup
 
 1. Create a local environment file from the template:
@@ -74,7 +150,7 @@ supabase functions deploy delete-account
 
 `tranzak` disables gateway JWT verification so it can receive provider webhooks; the function verifies Supabase user tokens for user routes and verifies webhook HMAC signatures itself. `delete-account` requires a Supabase-authenticated user and recent sign-in.
 
-Configure `TRANZAK_API_KEY` and `TRANZAK_WEBHOOK_SECRET` as Supabase Edge Function secrets in the Dashboard. Use only a Tranzak test key beginning with `tk_test_`. Never put either secret in Android, `.env`, source control, logs, or chat. Supabase supplies the function's project URL and service-role environment to Edge Functions; the service-role key must never be added to the Android app.
+Configure `TRANZAK_API_KEY` and `TRANZAK_WEBHOOK_SECRET` as Supabase Edge Function secrets in the Dashboard. A test key (`tk_test_...`) works on its own. A live key (`tk_live_...`) moves real money and is refused unless the secret `TRANZAK_ALLOW_LIVE=true` is also set; use the live webhook secret with it. Never put either secret in Android, `.env`, source control, logs, or chat. Supabase supplies the function's project URL and service-role environment to Edge Functions; the service-role key must never be added to the Android app.
 
 Configure the Tranzak webhook callback to:
 
